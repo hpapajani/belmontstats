@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { assertCrewAccess } from "@/lib/auth/crew-access";
+import { ADMIN_CONTRIBUTOR_NAME, assertCrewAccess } from "@/lib/auth/crew-access";
 import { MAX_OPS_PER_REQUEST, applyOps, listEvents } from "@/lib/db/game-events";
 import { toErrorResponse } from "@/lib/errors";
 
@@ -17,7 +17,7 @@ export async function POST(
 ): Promise<NextResponse> {
   const { gameId } = await params;
   try {
-    await assertCrewAccess(gameId, request);
+    const { asAdmin } = await assertCrewAccess(gameId, request);
 
     const text = await request.text();
     if (text.length > MAX_BODY_BYTES) {
@@ -38,7 +38,7 @@ export async function POST(
       );
     }
 
-    const results = await applyOps(gameId, name, ops);
+    const results = await applyOps(gameId, asAdmin ? ADMIN_CONTRIBUTOR_NAME : name, ops, asAdmin);
     return NextResponse.json({ results });
   } catch (error) {
     const { status, body: errorBody } = toErrorResponse(error);
@@ -53,8 +53,8 @@ export async function GET(
 ): Promise<NextResponse> {
   const { gameId } = await params;
   try {
-    await assertCrewAccess(gameId, request);
-    return NextResponse.json(await listEvents(gameId));
+    const { asAdmin } = await assertCrewAccess(gameId, request);
+    return NextResponse.json(await listEvents(gameId, asAdmin));
   } catch (error) {
     const { status, body: errorBody } = toErrorResponse(error);
     return NextResponse.json(errorBody, { status });

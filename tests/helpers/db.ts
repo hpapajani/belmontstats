@@ -18,6 +18,7 @@ import {
   gameStatWrestling,
   heroSlide,
   rateLimitBucket,
+  syncRun,
   rosterEntry,
   searchCache,
   season,
@@ -48,6 +49,7 @@ export async function resetDb(): Promise<void> {
     await tx.delete(team);
     await tx.delete(season);
     await tx.delete(rateLimitBucket);
+    await tx.delete(syncRun);
     await tx.delete(searchCache);
     await tx.delete(heroSlide);
     await tx.delete(sitePage);

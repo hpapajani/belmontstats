@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { assertValidPin } from "@/lib/auth/pin";
-import { assertCrewAccess } from "@/lib/auth/crew-access";
+import { ADMIN_CONTRIBUTOR_NAME, assertCrewAccess, isAdminRequest } from "@/lib/auth/crew-access";
 import { submitBoxScore } from "@/lib/db/box-score";
 import { getClientIpFromHeaders } from "@/lib/http/client-ip";
 import { toErrorResponse } from "@/lib/errors";
@@ -64,16 +64,22 @@ export async function POST(
 
   try {
     // Two ways in: a PIN in the body (old forms) or the crew cookie (live screen and new post-game form).
-    if (body.pin !== null) {
+    // A third way in: a signed-in admin needs no code at all (admin override).
+    const asAdmin = isAdminRequest(request);
+    if (asAdmin) {
+      await assertCrewAccess(gameId, request); // only checks the game exists
+    } else if (body.pin !== null) {
       await assertValidPin(gameId, body.pin, getClientIpFromHeaders(request.headers));
     } else {
       await assertCrewAccess(gameId, request);
     }
     const result = await submitBoxScore({
       gameId,
-      contributorName: body.contributorName,
+      // Admin edits are always recorded as "Admin", whatever name the form sent.
+      contributorName: asAdmin ? ADMIN_CONTRIBUTOR_NAME : body.contributorName,
       stats: body.stats,
       ipAddress: getClientIpFromHeaders(request.headers),
+      asAdmin,
     });
     // 003-v3-roadmap/search-architecture FR-008: crew stat submission is
     // one of the two write paths the cached fallback summary must stay

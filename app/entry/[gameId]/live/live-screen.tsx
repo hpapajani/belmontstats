@@ -23,6 +23,8 @@ interface Props {
   sport: LiveSport;
   opponent: string;
   roster: EntryPageAthlete[];
+  /** Pre-fills the name box (an admin is "Admin"). */
+  defaultName?: string;
 }
 
 /** Is the phone online? (Only a hint: the queue works the same either way.) */
@@ -54,12 +56,12 @@ export function LiveScreen(props: Props) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    setName(localStorage.getItem(NAME_KEY) ?? "");
+    setName(props.defaultName ?? localStorage.getItem(NAME_KEY) ?? "");
     // Is there already a valid session cookie (for example after a page reload)?
     fetch(`/api/entry/${props.gameId}/events`, { credentials: "same-origin" })
       .then((res) => setStage(res.ok ? "name" : res.status === 403 ? "revoked" : "pin"))
       .catch(() => setStage("name")); // no signal: assume the cookie is fine; the queue finds out later
-  }, [props.gameId]);
+  }, [props.gameId, props.defaultName]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();

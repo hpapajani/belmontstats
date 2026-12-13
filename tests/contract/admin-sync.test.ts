@@ -3,13 +3,16 @@ import { NextRequest } from "next/server";
 import { buildSessionCookieValue } from "@/lib/auth/admin-session";
 
 vi.mock("@/lib/scraper/sync", () => ({
-  syncAllSchedules: vi.fn(),
+  syncAllSchedulesLogged: vi.fn(),
+}));
+vi.mock("@/lib/scraper/maxpreps-backfill", () => ({
+  runIncrementalBackfill: vi.fn(),
 }));
 vi.mock("@/lib/scraper/run-sync", () => ({
   runSync: vi.fn(),
 }));
 
-import { syncAllSchedules } from "@/lib/scraper/sync";
+import { syncAllSchedulesLogged as syncAllSchedules } from "@/lib/scraper/sync";
 import { runSync } from "@/lib/scraper/run-sync";
 import { POST as postSync } from "@/app/api/admin/sync/[source]/route";
 

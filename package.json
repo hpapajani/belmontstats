@@ -15,6 +15,8 @@
     "test:e2e": "playwright test",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
+    "migrate:admin-overhaul": "tsx --env-file=.env scripts/migrate-admin-overhaul.ts",
+    "migrate:admin-overhaul:test": "tsx --env-file=.env.test scripts/migrate-admin-overhaul.ts",
     "db:clone-test-schema": "tsx --env-file=.env scripts/clone-test-schema.ts",
     "seed:season-teams": "tsx --env-file=.env scripts/seed-season-teams.ts",
     "migrate:retire-sports": "tsx --env-file=.env scripts/hard-delete-retired-sports.ts",

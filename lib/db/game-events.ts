@@ -31,7 +31,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Loads the game and checks that live tracking is allowed for it. */
-export async function getLiveGame(gameId: string): Promise<{ sport: LiveSport; teamId: string }> {
+export async function getLiveGame(gameId: string, asAdmin = false): Promise<{ sport: LiveSport; teamId: string }> {
   const rows = await db
     .select({ sport: team.sport, teamId: team.id, gameStatus: game.gameStatus, date: game.date })
     .from(game)
@@ -41,7 +41,8 @@ export async function getLiveGame(gameId: string): Promise<{ sport: LiveSport; t
   const row = rows[0];
   if (!row) throw new RecordNotFoundError("Game");
   const sport = row.sport as SportName;
-  if (!isLiveSport(sport) || !canEnterStats(getEffectiveGameStatus(row.gameStatus, row.date, sport), sport)) {
+  // An admin may track any live-sport game, even one whose entry is switched off today.
+  if (!isLiveSport(sport) || (!asAdmin && !canEnterStats(getEffectiveGameStatus(row.gameStatus, row.date, sport), sport))) {
     throw new EntryNotEligibleError();
   }
   return { sport, teamId: row.teamId };
@@ -63,8 +64,8 @@ interface RawOp {
  * (which takes FOR UPDATE) waits for them and they wait for Finish. That is what makes
  * "a tap either made it into the published box score, or is flagged as late" always true.
  */
-export async function applyOps(gameId: string, contributorName: string, rawOps: unknown[]): Promise<OpResult[]> {
-  const { sport, teamId } = await getLiveGame(gameId);
+export async function applyOps(gameId: string, contributorName: string, rawOps: unknown[], asAdmin = false): Promise<OpResult[]> {
+  const { sport, teamId } = await getLiveGame(gameId, asAdmin);
 
   return db.transaction(async (tx) => {
     await tx.select({ id: game.id }).from(game).where(eq(game.id, gameId)).for("share");
@@ -178,8 +179,8 @@ export async function applyOps(gameId: string, contributorName: string, rawOps: 
  * Everything the review screen and other phones need: the live plays in the order they happened,
  * when the game was last published, and how many plays arrived after that ("new taps since Finish").
  */
-export async function listEvents(gameId: string) {
-  await getLiveGame(gameId);
+export async function listEvents(gameId: string, asAdmin = false) {
+  await getLiveGame(gameId, asAdmin);
   const events = await db
     .select({
       id: gameEvent.id,

@@ -57,6 +57,18 @@ export const game = pgTable("game", {
   pinHash: text("pin_hash").notNull(),
   pinRevoked: boolean("pin_revoked").notNull().default(false),
   /**
+   * Admin overhaul: when an admin (or the Add game flow) actually ISSUED a crew
+   * code. Null = "No code issued". Sync jobs still create a random hashed code
+   * (pin_hash is NOT NULL) but never set this, so the badge stays honest.
+   */
+  pinIssuedAt: timestamp("pin_issued_at", { withTimezone: true }),
+  /**
+   * Admin overhaul: the code encrypted with PIN_ENCRYPTION_KEY (AES-256-GCM, see
+   * lib/auth/pin-crypto.ts) so an admin can view it again. The hash above is still
+   * what checks crew logins. Null for codes issued before this column existed.
+   */
+  pinEncrypted: text("pin_encrypted"),
+  /**
    * Live tracking: when the crew last pressed Finish (publish). Null = never published live.
    * Any game_event received AFTER this time is a "late tap" (the review screen shows "N new taps since Finish").
    */

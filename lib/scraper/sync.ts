@@ -12,10 +12,22 @@ import {
 import { maxPrepsSource } from "./maxpreps-source";
 import { alertScraperFailure } from "./alert";
 import type { ExternalGame, ExternalScheduleSource } from "./types";
+import { withRunLog } from "./sync-log";
 
 export interface ScheduleSyncSummary {
   teamsProcessed: number;
   gamesProcessed: number;
+}
+
+/** Same as syncAllSchedules, but writes a row to the sync run log (used by the cron job and "Run now"). */
+export async function syncAllSchedulesLogged(): Promise<ScheduleSyncSummary> {
+  return withRunLog("maxpreps_schedule", async () => {
+    const summary = await syncAllSchedules();
+    return {
+      value: summary,
+      summary: `${summary.teamsProcessed} teams checked, ${summary.gamesProcessed} games`,
+    };
+  });
 }
 
 /**

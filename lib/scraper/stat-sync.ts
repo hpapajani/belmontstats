@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { athlete, contributionRecord, game, rosterEntry } from "@/schema";
 import { gameStatCrossCountry } from "@/schema/stats/cross-country";
@@ -173,7 +173,9 @@ async function gameHasHumanEdit(gameId: string): Promise<boolean> {
     .where(
       and(
         eq(contributionRecord.gameId, gameId),
-        eq(contributionRecord.action, "edit"),
+        // A first human entry ("submit", for example an admin entering stats) counts as a human
+        // edit just like a later correction ("edit"), so a sync never overwrites either.
+        inArray(contributionRecord.action, ["edit", "submit"]),
       ),
     )
     .limit(1);

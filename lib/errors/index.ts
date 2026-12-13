@@ -153,6 +153,16 @@ export class DuplicateGameError extends AppError {
   }
 }
 
+export class CodeAlreadyIssuedError extends AppError {
+  constructor() {
+    super(
+      "A crew code was already issued for this game",
+      409,
+      "A crew code was already issued for this game. Use Show code, or Replace code.",
+    );
+  }
+}
+
 export class InvalidClassYearError extends AppError {
   constructor(min: number, max: number) {
     super(

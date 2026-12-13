@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { constantTimeEqual } from "@/lib/auth/hash";
-import { syncAllSchedules } from "@/lib/scraper/sync";
+import { syncAllSchedulesLogged } from "@/lib/scraper/sync";
 
 // Vercel's run-time limit for this function, in seconds. Without it a long sync
 // is killed at the default limit and the sync lock would stay held.
@@ -24,6 +24,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // Keep-alive ping. Runs first so it still happens even if the sync fails.
   await db.execute(sql`select 1`);
 
-  await syncAllSchedules();
+  await syncAllSchedulesLogged();
   return NextResponse.json({ ok: true });
 }

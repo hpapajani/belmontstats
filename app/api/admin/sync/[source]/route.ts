@@ -4,7 +4,11 @@ import {
   isValidSessionValue,
 } from "@/lib/auth/admin-session";
 import { runSync } from "@/lib/scraper/run-sync";
-import { syncAllSchedules } from "@/lib/scraper/sync";
+import { syncAllSchedulesLogged } from "@/lib/scraper/sync";
+import { runIncrementalBackfill } from "@/lib/scraper/maxpreps-backfill";
+
+// Vercel run-time limit in seconds; the backfill and schedule scan pause between requests.
+export const maxDuration = 300;
 import { InvalidAdminSecretError, toErrorResponse } from "@/lib/errors";
 import type { SyncSource } from "@/lib/scraper/types";
 
@@ -38,9 +42,26 @@ export async function POST(
 
   if (source === "maxpreps") {
     try {
-      const { gamesProcessed } = await syncAllSchedules();
+      const { gamesProcessed, teamsProcessed } = await syncAllSchedulesLogged();
       return NextResponse.json({
         resultsUpdated: gamesProcessed,
+        teamsProcessed,
+        syncedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      const { status, body } = toErrorResponse(error);
+      return NextResponse.json(body, { status });
+    }
+  }
+
+  // Incremental historical backfill (adds only events since the last successful run).
+  if (source === "maxpreps-backfill") {
+    try {
+      const result = await runIncrementalBackfill();
+      return NextResponse.json({
+        resultsUpdated: result.totals.inserted,
+        stoppedEarly: result.stoppedEarly,
+        failedTeams: result.totals.failedTeams,
         syncedAt: new Date().toISOString(),
       });
     } catch (error) {

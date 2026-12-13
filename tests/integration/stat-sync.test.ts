@@ -208,4 +208,25 @@ describe("syncStatsForTeam", () => {
       .where(eq(gameStatCrossCountry.gameId, gameId));
     expect(rows[0]?.timeSeconds).toBe(57.9);
   });
+
+  it("does not overwrite a row an admin entered as a FIRST entry (action 'submit') either", async () => {
+    const { gameId, teamId } = await seedGame({
+      sport: "cross_country",
+      gender: "boys",
+      gameStatus: "stats_synced",
+      date: "2026-09-20",
+    });
+    await seedAthlete(teamId, { firstName: "Jane", lastName: "Doe" });
+    await syncStatsForTeam(teamId, "cross_country", [
+      { date: "2026-09-20", opponent: "Test Opponent", athleteResults: [{ athleteName: "Jane Doe", eventName: "5K", resultValue: 58.2, resultType: "time" }] },
+    ]);
+    // What the admin override writes on a first entry.
+    await db.insert(contributionRecord).values({ gameId, contributorName: "Admin", action: "submit", resource: gameId, ipAddress: "127.0.0.1" });
+    await db.update(gameStatCrossCountry).set({ timeSeconds: 57.9 }).where(eq(gameStatCrossCountry.gameId, gameId));
+    await syncStatsForTeam(teamId, "cross_country", [
+      { date: "2026-09-20", opponent: "Test Opponent", athleteResults: [{ athleteName: "Jane Doe", eventName: "5K", resultValue: 99.9, resultType: "time" }] },
+    ]);
+    const rows = await db.select().from(gameStatCrossCountry).where(eq(gameStatCrossCountry.gameId, gameId));
+    expect(rows[0]?.timeSeconds).toBe(57.9);
+  });
 });

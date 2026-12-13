@@ -37,6 +37,8 @@ export interface EntryPageData {
  */
 export async function getEntryPageData(
   gameId: string,
+  /** Admin override: show the entry screen even when entry is switched off for this game. */
+  asAdmin = false,
 ): Promise<EntryPageData | null> {
   const rows = await db
     .select({
@@ -62,7 +64,7 @@ export async function getEntryPageData(
     gameRow.date,
     sport,
   );
-  if (!canEnterStats(effectiveStatus, sport)) {
+  if (!asAdmin && !canEnterStats(effectiveStatus, sport)) {
     return null;
   }
 

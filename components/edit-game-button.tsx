@@ -36,9 +36,20 @@ export function EditGameButton({
     return null;
   }
 
-  function openDialog() {
+  async function openDialog() {
     setPin("");
     setError(null);
+    // Admin override: a signed-in admin goes straight to the entry screen, no code needed.
+    try {
+      const res = await fetch("/api/admin/session-status");
+      const body = (await res.json()) as { isAdmin?: boolean };
+      if (body.isAdmin) {
+        router.push(`/entry/${gameId}`);
+        return;
+      }
+    } catch {
+      // Offline or failed check: fall back to the normal code dialog.
+    }
     dialogRef.current?.showModal();
   }
 

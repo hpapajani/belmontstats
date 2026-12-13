@@ -29,6 +29,8 @@ export interface SubmitBoxScoreInput {
   contributorName: string;
   stats: StatSubmissionInput[];
   ipAddress: string;
+  /** Admin override: skip the "is entry switched off for this game?" check. */
+  asAdmin?: boolean;
 }
 
 export interface SubmitBoxScoreResult {
@@ -53,7 +55,7 @@ export async function submitBoxScore(
     throw new EmptySubmissionError();
   }
 
-  const { sport, teamId } = await getGameContext(input.gameId);
+  const { sport, teamId } = await getGameContext(input.gameId, input.asAdmin);
 
   // Security (audit F13): every athlete in the submission must be on THIS team's
   // roster. Without this, anyone holding a game PIN could attach stats to any
@@ -120,8 +122,9 @@ export async function finishLiveGame(input: {
   gameId: string;
   contributorName: string;
   ipAddress: string;
+  asAdmin?: boolean;
 }): Promise<SubmitBoxScoreResult> {
-  const { sport, teamId } = await getGameContext(input.gameId);
+  const { sport, teamId } = await getGameContext(input.gameId, input.asAdmin);
   if (!isLiveSport(sport)) {
     throw new EntryNotEligibleError();
   }
@@ -147,6 +150,7 @@ export async function finishLiveGame(input: {
 
 async function getGameContext(
   gameId: string,
+  asAdmin = false,
 ): Promise<{ sport: SportName; teamId: string }> {
   const rows = await db
     .select({
@@ -165,7 +169,7 @@ async function getGameContext(
   }
   const sport = row.sport as SportName;
   const effectiveStatus = getEffectiveGameStatus(row.gameStatus, row.date, sport);
-  if (!canEnterStats(effectiveStatus, sport)) {
+  if (!asAdmin && !canEnterStats(effectiveStatus, sport)) {
     throw new EntryNotEligibleError();
   }
   return { sport, teamId: row.teamId };

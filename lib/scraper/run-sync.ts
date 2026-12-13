@@ -4,6 +4,7 @@ import {
   type SportName,
 } from "@/config/school.config";
 import { acquireLock, recordSuccess, releaseLock } from "./sync-lock";
+import { finishRun, startRun } from "./sync-log";
 import { syncStatsForTeam } from "./stat-sync";
 import { findCurrentTeamId } from "./sync";
 import { athleticNetSource } from "./athleticnet-source";
@@ -46,6 +47,7 @@ export interface RunSyncResult {
  */
 export async function runSync(source: SyncSource): Promise<RunSyncResult> {
   await acquireLock(source); // throws SyncInProgressError (409) if already locked
+  const runId = await startRun(source);
 
   try {
     const adapter = SOURCE_ADAPTERS[source];
@@ -106,7 +108,15 @@ export async function runSync(source: SyncSource): Promise<RunSyncResult> {
     }
 
     await recordSuccess(source);
+    await finishRun(runId, { status: "success", summary: `${resultsUpdated} results updated` });
     return { resultsUpdated, syncedAt: new Date().toISOString() };
+  } catch (error) {
+    // A failed run records its error so the Sync page can show it.
+    await finishRun(runId, {
+      status: "failed",
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
   } finally {
     await releaseLock(source);
   }

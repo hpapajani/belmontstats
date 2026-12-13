@@ -15,6 +15,7 @@ export * from "./stats/rugby";
 export * from "./stats/basketball";
 export * from "./game-event";
 export * from "./sync-status";
+export * from "./sync-run";
 export * from "./pending-result";
 export * from "./search-cache";
 // game_stat_golf/game_stat_wrestling (schema/stats/golf.ts,

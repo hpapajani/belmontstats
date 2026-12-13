@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { assertValidPin } from "@/lib/auth/pin";
+import { isAdminRequest } from "@/lib/auth/crew-access";
 import { getClientIpFromHeaders } from "@/lib/http/client-ip";
 import { crewCookieName, crewCookieOptions, signCrewToken } from "@/lib/auth/crew-session";
 import { toErrorResponse } from "@/lib/errors";
@@ -14,6 +15,10 @@ export async function POST(
   { params }: { params: Promise<{ gameId: string }> },
 ): Promise<NextResponse> {
   const { gameId } = await params;
+  // Admin override: no code needed; the admin cookie itself is accepted by every entry route.
+  if (isAdminRequest(request)) {
+    return NextResponse.json({ valid: true });
+  }
   const body = (await request.json().catch(() => null)) as { pin?: unknown } | null;
   if (typeof body?.pin !== "string") {
     return NextResponse.json({ error: "BadRequest", message: "Malformed request body" }, { status: 400 });

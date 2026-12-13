@@ -18,6 +18,8 @@ export interface EntryFormProps {
   shape: StatShape;
   sport?: string;
   roster: EntryPageAthlete[];
+  /** A signed-in admin needs no access code and is recorded as "Admin". */
+  isAdmin?: boolean;
 }
 
 type FlatState = Record<string, Record<string, string>>; // athleteId -> fieldName -> raw value
@@ -32,9 +34,9 @@ const INPUT_LG =
 const PRIMARY_BUTTON =
   "font-display min-h-12 rounded-lg bg-maroon px-6 text-xs font-semibold tracking-widest text-white uppercase shadow-md transition hover:bg-maroon-light disabled:opacity-50";
 
-export function EntryForm({ gameId, shape, sport = "soccer", roster }: EntryFormProps) {
+export function EntryForm({ gameId, shape, sport = "soccer", roster, isAdmin = false }: EntryFormProps) {
   const [pin, setPin] = useState("");
-  const [contributorName, setContributorName] = useState("");
+  const [contributorName, setContributorName] = useState(isAdmin ? "Admin" : "");
   const [flatState, setFlatState] = useState<FlatState>({});
   const [eventsState, setEventsState] = useState<EventsState>(
     Object.fromEntries(roster.map((a) => [a.id, [emptyEvent()]])),
@@ -42,7 +44,7 @@ export function EntryForm({ gameId, shape, sport = "soccer", roster }: EntryForm
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<{ gameStatus: string } | null>(null);
-  const [unlocked, setUnlocked] = useState(false);
+  const [unlocked, setUnlocked] = useState(isAdmin); // admin override: skip the code screen
   const [checkingPin, setCheckingPin] = useState(false);
 
   const isEventShape = EVENT_SHAPES.has(shape);

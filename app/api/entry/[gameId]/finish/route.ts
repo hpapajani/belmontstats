@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { assertCrewAccess } from "@/lib/auth/crew-access";
+import { ADMIN_CONTRIBUTOR_NAME, assertCrewAccess } from "@/lib/auth/crew-access";
 import { finishLiveGame } from "@/lib/db/box-score";
 import { getClientIpFromHeaders } from "@/lib/http/client-ip";
 import { toErrorResponse } from "@/lib/errors";
@@ -16,13 +16,18 @@ export async function POST(
 ): Promise<NextResponse> {
   const { gameId } = await params;
   try {
-    await assertCrewAccess(gameId, request);
+    const { asAdmin } = await assertCrewAccess(gameId, request);
     const body = (await request.json().catch(() => null)) as { contributorName?: unknown } | null;
     const name = typeof body?.contributorName === "string" ? body.contributorName.trim() : "";
     if (!name || name.length > 60) {
       return NextResponse.json({ error: "BadRequest", message: "Enter your name or initials" }, { status: 400 });
     }
-    const result = await finishLiveGame({ gameId, contributorName: name, ipAddress: getClientIpFromHeaders(request.headers) });
+    const result = await finishLiveGame({
+      gameId,
+      contributorName: asAdmin ? ADMIN_CONTRIBUTOR_NAME : name,
+      ipAddress: getClientIpFromHeaders(request.headers),
+      asAdmin,
+    });
     // Same as the old submit route: the cached AI-search summary must not show stale stats.
     await invalidateSummaryCache();
     return NextResponse.json(result);

@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { hasValidAdminSession } from "@/lib/auth/admin-session";
+import { AUTO_SYNCED_SPORTS } from "@/config/school.config";
 import { getEntryPageData } from "@/lib/db/entry-page-data";
 import { Logo } from "@/components/logo";
 import { EntryForm } from "./entry-form";
@@ -17,7 +19,9 @@ export default async function EntryPage({
 }) {
   const { gameId } = await params;
   const { form } = await searchParams;
-  const data = await getEntryPageData(gameId);
+  // Admin override: a signed-in admin reaches the entry screen for ANY game, with no code.
+  const isAdmin = await hasValidAdminSession();
+  const data = await getEntryPageData(gameId, isAdmin);
   if (!data) {
     notFound();
   }
@@ -32,10 +36,10 @@ export default async function EntryPage({
   // "?form=classic" still opens the old post-game form, as a fallback until the new one has been used in real games.
   const live = isLiveSport(data.sport);
   if (isLiveSport(data.sport) && form === "postgame") {
-    return <PostGameScreen gameId={data.gameId} sport={data.sport} shape={data.shape} opponent={data.opponent} roster={roster} />;
+    return <PostGameScreen gameId={data.gameId} sport={data.sport} shape={data.shape} opponent={data.opponent} roster={roster} defaultName={isAdmin ? "Admin" : undefined} />;
   }
   if (isLiveSport(data.sport) && form !== "classic") {
-    return <LiveScreen gameId={data.gameId} sport={data.sport} opponent={data.opponent} roster={roster} />;
+    return <LiveScreen gameId={data.gameId} sport={data.sport} opponent={data.opponent} roster={roster} defaultName={isAdmin ? "Admin" : undefined} />;
   }
 
   // Desktop ("lg:" = screens 1024px wide and up, the same switch point the live screen uses):
@@ -69,7 +73,13 @@ export default async function EntryPage({
             </Link>
           )}
         </div>
+        {isAdmin && AUTO_SYNCED_SPORTS.has(data.sport) && (
+          <p className="text-sm text-muted">
+            A later sync will add results but won&apos;t replace what you enter.
+          </p>
+        )}
         <EntryForm
+          isAdmin={isAdmin}
           gameId={data.gameId}
           shape={data.shape}
           sport={data.sport}
