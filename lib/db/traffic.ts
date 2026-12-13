@@ -1,6 +1,8 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { game, pageView, season, team, type ViewType } from "@/schema";
+import { schoolConfig } from "@/config/school.config";
+import { addDaysIso, todayIso } from "@/lib/game/effective-status";
 
 export interface RecordPageViewInput {
   path: string;
@@ -198,8 +200,11 @@ export async function getTrafficSummary(): Promise<TrafficSummary> {
  */
 export async function getMostVisitedTeams(
   limit = 10,
+  /** When set, only fan visits from the last N days count (the admin page uses 30). */
+  fanOnlySinceDays?: number,
 ): Promise<VisitedTeamMetric[]> {
   await ensurePageViewTable();
+  const since = fanOnlySinceDays ? new Date(Date.now() - fanOnlySinceDays * 24 * 60 * 60 * 1000) : null;
 
   const results = await db
     .select({
@@ -207,7 +212,11 @@ export async function getMostVisitedTeams(
       viewCount: sql<number>`count(*)::int`,
     })
     .from(pageView)
-    .where(sql`${pageView.teamId} IS NOT NULL`)
+    .where(
+      since
+        ? and(sql`${pageView.teamId} IS NOT NULL`, eq(pageView.viewType, "fan"), sql`${pageView.timestamp} >= ${since.toISOString()}::timestamptz`)
+        : sql`${pageView.teamId} IS NOT NULL`,
+    )
     .groupBy(pageView.teamId)
     .orderBy(desc(sql`count(*)`))
     .limit(limit);
@@ -369,4 +378,96 @@ export async function getLiveUpdateGateProgress(): Promise<LiveUpdateGateStatus>
     gatePassed,
     gameBreakdown,
   };
+}
+
+
+// ---------- Fan-first overview (admin Traffic page) ----------
+
+export interface FanOverview {
+  /** Fan page views in the last 30 days, and the 30 days before that (for "vs previous 30 days"). */
+  fanViews30d: number;
+  fanViewsPrev30d: number;
+  /** Different visitors (anonymous hashes) among those fan views. */
+  uniqueViewers30d: number;
+  /** One entry per school day for the last 30 days, oldest first, zero-filled. */
+  trend: { day: string; views: number }[];
+}
+
+export interface TopGame {
+  gameId: string;
+  sport: string;
+  gender: string;
+  opponent: string;
+  date: string;
+  views: number;
+}
+
+/**
+ * Fan-only numbers for the headline and the trend line. Crew visits (people entering stats)
+ * are excluded because they are not the audience. "Days" are school-time-zone days.
+ */
+export async function getFanOverview(now: Date = new Date()): Promise<FanOverview> {
+  await ensurePageViewTable();
+  const tz = schoolConfig.timeZone;
+  const since60 = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+  const since30 = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+  const [row] = await db
+    .select({
+      cur: sql<number>`(count(*) filter (where ${pageView.timestamp} >= ${since30.toISOString()}::timestamptz))::int`,
+      prev: sql<number>`(count(*) filter (where ${pageView.timestamp} < ${since30.toISOString()}::timestamptz))::int`,
+      unique: sql<number>`count(distinct ${pageView.userAgentHash}) filter (where ${pageView.timestamp} >= ${since30.toISOString()}::timestamptz)`,
+    })
+    .from(pageView)
+    .where(and(eq(pageView.viewType, "fan"), sql`${pageView.timestamp} >= ${since60.toISOString()}::timestamptz`));
+
+  const perDay = await db
+    .select({
+      day: sql<string>`to_char((${pageView.timestamp} at time zone ${tz})::date, 'YYYY-MM-DD')`,
+      views: sql<number>`count(*)::int`,
+    })
+    .from(pageView)
+    .where(and(eq(pageView.viewType, "fan"), sql`${pageView.timestamp} >= ${since30.toISOString()}::timestamptz`))
+    .groupBy(sql`1`);
+  const byDay = new Map(perDay.map((r) => [r.day, r.views]));
+  const today = todayIso(now);
+  const trend = Array.from({ length: 30 }, (_, i) => {
+    const day = addDaysIso(today, i - 29);
+    return { day, views: byDay.get(day) ?? 0 };
+  });
+
+  return {
+    fanViews30d: row?.cur ?? 0,
+    fanViewsPrev30d: row?.prev ?? 0,
+    uniqueViewers30d: Number(row?.unique ?? 0),
+    trend,
+  };
+}
+
+/** Box scores with the most fan views in the last 7 days. */
+export async function getTopGamesThisWeek(limit = 5, now: Date = new Date()): Promise<TopGame[]> {
+  await ensurePageViewTable();
+  const since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select({
+      gameId: pageView.gameId,
+      views: sql<number>`count(*)::int`,
+    })
+    .from(pageView)
+    .where(and(eq(pageView.viewType, "fan"), sql`${pageView.gameId} IS NOT NULL`, sql`${pageView.timestamp} >= ${since.toISOString()}::timestamptz`))
+    .groupBy(pageView.gameId)
+    .orderBy(desc(sql`count(*)`))
+    .limit(limit);
+  const ids = rows.map((r) => r.gameId).filter((id): id is string => !!id);
+  if (ids.length === 0) return [];
+  const details = await db
+    .select({ id: game.id, opponent: game.opponent, date: game.date, sport: team.sport, gender: team.gender })
+    .from(game)
+    .innerJoin(team, eq(game.teamId, team.id))
+    .where(inArray(game.id, ids));
+  const byId = new Map(details.map((d) => [d.id, d]));
+  return rows.flatMap((r) => {
+    const d = r.gameId ? byId.get(r.gameId) : undefined;
+    return d && r.gameId ? [{ gameId: r.gameId, sport: d.sport, gender: d.gender, opponent: d.opponent, date: d.date, views: r.views }] : [];
+  });
 }
