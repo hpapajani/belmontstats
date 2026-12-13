@@ -1,4 +1,5 @@
 import {
+  schoolConfig,
   AUTO_SYNCED_SPORTS,
   NO_STAT_ENTRY_SPORTS,
   type SportName,
@@ -66,6 +67,29 @@ export function canEnterStats(status: GameStatus, sport: SportName): boolean {
   return status !== "no_data_available" && status !== "final_score_only";
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+/**
+ * Today's date ("YYYY-MM-DD") in the SCHOOL's time zone, not UTC.
+ *
+ * Why this matters: `new Date().toISOString()` is always UTC. At 8 PM Eastern
+ * it is already 1 AM (tomorrow) in UTC, so "today" flipped a day early every
+ * evening and tonight's game looked like it was in the past. Python analogy:
+ * `datetime.now(ZoneInfo("America/New_York")).date().isoformat()`.
+ *
+ * `now` is a parameter only so tests can pretend it is a different moment.
+ */
+export function todayIso(now: Date = new Date()): string {
+  // The "en-CA" (Canadian English) locale happens to print dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: schoolConfig.timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+/** Adds (or subtracts) whole days to a "YYYY-MM-DD" string. Calendar math only, so time zones cannot shift it. */
+export function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }

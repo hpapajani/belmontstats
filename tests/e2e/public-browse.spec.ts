@@ -51,7 +51,7 @@ test.describe("Public browsing", () => {
     await expect(
       page.getByRole("heading", { name: /vs\. Test Opponent/ }),
     ).toBeVisible();
-    await expect(page.getByText("Stats recorded")).toBeVisible();
+    await expect(page.getByText("Stats in")).toBeVisible();
     await expect(page.getByRole("cell", { name: "Jane Doe" })).toBeVisible();
   });
 
@@ -80,6 +80,6 @@ test.describe("Public browsing", () => {
       .where(eq(game.id, gameId));
 
     await page.goto(`/box-score/${gameId}`);
-    await expect(page.getByText("Stats pending")).toBeVisible();
+    await expect(page.getByText("Needs stats")).toBeVisible();
   });
 });

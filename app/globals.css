@@ -32,6 +32,11 @@
   --color-team: var(--team);
   --color-team-2: var(--team-2);
   --color-opp: var(--opp);
+  /* Admin overhaul: danger = destructive buttons only; warning = banners and nudges. */
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
 
   /* Legacy names still used by admin and older components */
   --color-surface: var(--surface);
@@ -67,6 +72,11 @@
   --team: #994564;
   --team-2: #f9e1e7;
   --opp: #d3d9e6;
+  /* danger: white text on it is 6.3:1; warning text on warning-bg is 7:1 (light). */
+  --danger: #b42318;
+  --danger-fg: #ffffff;
+  --warning: #8a4b00;
+  --warning-bg: #fff4dc;
 
   --r-panel: 18px;
   --r-search: 24px;
@@ -98,6 +108,10 @@
   --girls: #f472b6;
   --loss: #ff7a7a;
   --opp: #2a3550;
+  --danger: #ff8a80;
+  --danger-fg: #2a0a07;
+  --warning: #f5c26b;
+  --warning-bg: #2c2210;
 }
 
 @layer base {
@@ -128,6 +142,7 @@
     color: inherit;
   }
 
+  /* Themed keyboard focus ring: --link is 3:1+ against bg/panel in both themes. */
   :focus-visible {
     outline: 2px solid var(--link);
     outline-offset: 2px;
@@ -167,6 +182,16 @@
 .num {
   font-variant-numeric: tabular-nums;
 }
+
+/* Admin type scale (font-size / line-height). All Hanken Grotesk, sentence case. */
+.t-page-title { font-size: 24px; line-height: 28px; font-weight: 600; }
+.t-section { font-size: 17px; line-height: 24px; font-weight: 600; }
+.t-body { font-size: 15px; line-height: 22px; }
+.t-label { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--muted); }
+.t-number { font-size: 32px; line-height: 36px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.t-code { font-size: 40px; line-height: 44px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.08em; }
+.t-button { font-size: 15px; line-height: 20px; font-weight: 600; }
+.t-th { font-size: 12px; line-height: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 
 .table-scroll {
   overflow-x: auto;

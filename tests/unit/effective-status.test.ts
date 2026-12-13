@@ -87,3 +87,27 @@ describe("canEnterStats", () => {
     }
   });
 });
+
+// "Today" must be the school's calendar day (Eastern), not the UTC day.
+import { addDaysIso, todayIso } from "@/lib/game/effective-status";
+
+describe("todayIso (school time zone)", () => {
+  it("is still Dec 13 at 8 PM Eastern, even though UTC already says Dec 14", () => {
+    expect(todayIso(new Date("2026-12-14T01:00:00Z"))).toBe("2026-12-13");
+  });
+
+  it("flips to the next day just after midnight Eastern, not before", () => {
+    expect(todayIso(new Date("2026-12-14T04:59:00Z"))).toBe("2026-12-13");
+    expect(todayIso(new Date("2026-12-14T05:00:00Z"))).toBe("2026-12-14");
+  });
+
+  it("handles daylight saving (EDT is UTC-4)", () => {
+    expect(todayIso(new Date("2026-07-04T03:59:00Z"))).toBe("2026-07-03");
+    expect(todayIso(new Date("2026-07-04T04:00:00Z"))).toBe("2026-07-04");
+  });
+
+  it("addDaysIso does calendar math across month and year ends", () => {
+    expect(addDaysIso("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDaysIso("2026-03-01", -1)).toBe("2026-02-28");
+  });
+});

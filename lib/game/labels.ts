@@ -43,12 +43,13 @@ export function formatGenderLabel(gender: Gender): string {
 /** SC-002: every played game shows a distinct, unambiguous state. */
 const STATUS_LABELS: Record<GameStatus, string> = {
   scheduled: "Not played yet",
-  awaiting_stats: "Stats pending",
-  stats_submitted: "Stats recorded",
-  corrected: "Stats recorded (corrected)",
-  final_score_only: "Final score", // NEW, FR-018
-  no_data_available: "No data available", // NEW, FR-034
-  stats_synced: "Auto-synced", // NEW, FR-036
+  // Plain-language words from the admin overhaul glossary (plan section 7.8).
+  awaiting_stats: "Needs stats",
+  stats_submitted: "Stats in",
+  corrected: "Stats in (corrected)",
+  final_score_only: "Score only", // NEW, FR-018
+  no_data_available: "No results yet", // NEW, FR-034
+  stats_synced: "Imported", // NEW, FR-036
 };
 
 export function formatStatusLabel(status: GameStatus): string {

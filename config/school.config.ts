@@ -149,6 +149,13 @@ export const schoolConfig = {
    */
   homeState: "MA",
   /**
+   * The school's local time zone (an IANA name, the same names Python's
+   * `zoneinfo.ZoneInfo("America/New_York")` uses). "Today" on every screen means
+   * today in THIS zone, not UTC. Belmont is in Massachusetts, so Eastern time.
+   * ASSUMED, not yet confirmed by the owner (admin overhaul plan, Phase 0).
+   */
+  timeZone: "America/New_York",
+  /**
    * Legal audit T1.2/T1.3/T2.5: who people write to for a takedown or
    * removal request. `null` until the athletic director agrees on an address
    * (audit question Q. 6). Never hard-code a personal email anywhere else:
