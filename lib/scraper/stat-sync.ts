@@ -117,7 +117,7 @@ export async function syncStatsForTeam(
 
   // 003-v3-roadmap/search-architecture FR-008, research.md #3: this is
   // the single funnel point all 3 cron-driven sync paths (schedule sync,
-  // weekly MileSplit/SwimCloud, the MaxPreps manual trigger) write
+  // weekly Athletic.net/SwimCloud, the MaxPreps manual trigger) write
   // through — one invalidation call site here covers all of them, same
   // as the entry API covers the other write path.
   if (summary.attached > 0) {
@@ -132,7 +132,7 @@ export async function syncStatsForTeam(
  * MaxPreps page at all (Phase 8 finding). Dedups on (team, date), the
  * same key `findGameByTeamAndDate` above already checked immediately
  * before this is called, so no separate race window. `homeAway` defaults
- * to "home": MileSplit/SwimCloud meet results carry no home/away signal
+ * to "home": Athletic.net/SwimCloud meet results carry no home/away signal
  * (a cross country/track meet or swim invitational isn't framed that
  * way), so there's nothing real to put here instead.
  */
@@ -181,7 +181,7 @@ async function gameHasHumanEdit(gameId: string): Promise<boolean> {
 }
 
 /** Best-effort, case-insensitive exact match on "First Last" against this team's roster (Edge Cases: unmatched is logged, not blocking). */
-/** Exported for reuse by lib/scraper/milesplit-backfill.ts — same best-effort name matching, different Game-creation path. */
+/** Exported for reuse by the (deleted) MileSplit backfill — same best-effort name matching, different Game-creation path. */
 export async function matchRosterAthleteByName(
   teamId: string,
   athleteName: string,
@@ -223,7 +223,7 @@ export interface AttachInput {
   allowOverwrite: boolean;
 }
 
-/** Exported for reuse by lib/scraper/milesplit-backfill.ts — same per-sport stat-table write, different caller (a backfill inserting into a game it just created, vs. this module's own attach-to-existing-game path). */
+/** Exported for reuse by the (deleted) MileSplit backfill — same per-sport stat-table write, different caller (a backfill inserting into a game it just created, vs. this module's own attach-to-existing-game path). */
 export async function attachAthleteResult(input: AttachInput): Promise<void> {
   const { sport, gameId, athleteId, athleteResult } = input;
 

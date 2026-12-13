@@ -33,7 +33,7 @@ export interface ExternalScheduleSource {
 }
 
 /** NEW (FR-046, research.md #1, 002-full-season-data-rollout) — matches schema/sync-status.ts's `sync_source` enum. */
-export type SyncSource = "milesplit"; // "swimcloud" removed 2026-12-12 (legal audit T2.10)
+export type SyncSource = "athleticnet"; // "swimcloud" removed 2026-12-12 (legal audit T2.10)
 
 /**
  * NEW (FR-035, 002-full-season-data-rollout, data-model.md
@@ -59,9 +59,9 @@ export interface ExternalStatResult {
 
 /**
  * Boundary interface for "wherever per-athlete stat results come from"
- * (MileSplit) — mirrors `ExternalScheduleSource`'s shape
+ * (Athletic.net) — mirrors `ExternalScheduleSource`'s shape
  * exactly, same testable-against-a-fake-source reasoning (research.md
- * #2). `milesplit-source.ts` implements
+ * #2). `athleticnet-source.ts` implements
  * this once for two different consumers: the ongoing sync
  * (`stat-sync.ts`, attach-only) and the historical backfill scripts
  * (create-if-missing) — see contracts/stat-sync.md.

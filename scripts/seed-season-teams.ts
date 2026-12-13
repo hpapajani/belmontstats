@@ -133,11 +133,11 @@ async function seedTeam(assignment: TeamAssignment): Promise<"created" | "skippe
   return "created";
 }
 
-/** T005's other seed step: sync_status fixed row (MileSplit only since swim & dive was removed), starting unlocked/never-synced. */
+/** T005's other seed step: sync_status fixed row (Athletic.net only since swim & dive was removed), starting unlocked/never-synced. */
 async function seedSyncStatus(): Promise<void> {
   await db
     .insert(syncStatus)
-    .values([{ source: "milesplit" }]) // swimcloud removed 2026-12-12 (audit T2.10)
+    .values([{ source: "athleticnet" }]) // swimcloud removed 2026-12-12 (audit T2.10)
     .onConflictDoNothing();
 }
 

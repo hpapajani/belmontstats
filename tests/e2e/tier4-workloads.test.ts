@@ -76,8 +76,8 @@ describe("Tier 4 Workload 1 — Student-Fan Browsing Workflow", () => {
     // Distance marks
     const shotPutMark = 42.6789;
     const longJumpMark = 21.1;
-    expect(formatDistance(shotPutMark)).toBe("42.68");
-    expect(formatDistance(longJumpMark)).toBe("21.10");
+    expect(formatDistance(shotPutMark)).toBe("42'8.25\"");
+    expect(formatDistance(longJumpMark)).toBe("21'1.25\"");
 
     // Running duration
     const mileTimeSeconds = 278.456; // 4:38.46

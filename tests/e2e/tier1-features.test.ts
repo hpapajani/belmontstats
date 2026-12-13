@@ -145,32 +145,32 @@ describe("Tier 1 Feature 8 — Documentation Version Renaming", () => {
 // FEATURE 9: 2-Decimal Track Rounding
 // -----------------------------------------------------------------------------
 describe("Tier 1 Feature 9 — 2-Decimal Track Rounding", () => {
-  it("rounds distance marks to 2 decimal places using formatDistance", () => {
-    expect(formatDistance(12.345)).toBe("12.35");
-    expect(formatDistance(12.341)).toBe("12.34");
-    expect(formatDistance(150.1)).toBe("150.10");
+  it("shows distance marks as feet and inches using formatDistance", () => {
+    expect(formatDistance(12.345)).toBe("12'4.25\"");
+    expect(formatDistance(12.341)).toBe("12'4\"");
+    expect(formatDistance(150.1)).toBe("150'1.25\"");
   });
 
   it("formats zero distance accurately as 0.00", () => {
-    expect(formatDistance(0)).toBe("0.00");
+    expect(formatDistance(0)).toBe("0'0\"");
   });
 
   it("formats running event duration in mm:ss.cc format with 2-decimal seconds", () => {
     expect(formatDuration(72.456)).toBe("1:12.46");
-    expect(formatDuration(59.9)).toBe("0:59.90");
+    expect(formatDuration(59.9)).toBe("59.90");
     expect(formatDuration(3665.25)).toBe("1:01:05.25");
   });
 
   it("dispatches formatStatValue correctly based on resultType", () => {
-    expect(formatStatValue(24.567, "distance")).toBe("24.57");
+    expect(formatStatValue(24.567, "distance")).toBe("24'6.75\"");
     expect(formatStatValue(65.123, "time")).toBe("1:05.12");
-    expect(formatStatValue(18.9)).toBe("18.90"); // defaults to distance
+    expect(formatStatValue(18.9)).toBe("18'10.75\""); // defaults to distance
   });
 
   it("handles NaN and non-numeric inputs safely in formatDistance", () => {
-    expect(formatDistance(NaN)).toBe("0.00");
+    expect(formatDistance(NaN)).toBe("0'0\"");
     // @ts-expect-error test invalid input runtime safety
-    expect(formatDistance(undefined)).toBe("0.00");
+    expect(formatDistance(undefined)).toBe("0'0\"");
   });
 });
 

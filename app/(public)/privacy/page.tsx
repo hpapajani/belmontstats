@@ -36,7 +36,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>Rosters and stats typed in by the student stats crew and the site administrator.</li>
           <li>Public schedules and scores from MaxPreps.</li>
-          <li>Public meet results from MileSplit.</li>
+          <li>Public meet results from Athletic.net.</li>
         </ul>
       </Section>
 

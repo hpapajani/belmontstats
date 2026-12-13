@@ -11,7 +11,7 @@ import {
   RobotsDisallowedError,
 } from "@/lib/scraper/polite-fetch";
 
-// A cut-down copy of what MileSplit's real robots.txt looked like on 2026-12-06.
+// A cut-down copy of what Athletic.net's real robots.txt looked like on 2026-12-06.
 const FAKE_ROBOTS = `
 # comment line
 User-agent: Googlebot

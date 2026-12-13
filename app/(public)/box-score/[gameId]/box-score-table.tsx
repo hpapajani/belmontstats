@@ -5,6 +5,10 @@ import { Mark, PrKey } from "@/components/pr-mark";
 
 const TH =
   "px-2.5 py-2.5 sm:p-3 text-left text-xs font-semibold text-muted whitespace-nowrap";
+// Same as TH but centered. TH already says text-left, so a second alignment
+// class on top of it could lose the tie; this one has only text-center.
+const TH_CENTER =
+  "px-2.5 py-2.5 sm:p-3 text-center text-xs font-semibold text-muted whitespace-nowrap";
 const TD = "px-2.5 py-2.5 sm:p-3 text-sm";
 const TD_NUM =
   "px-2.5 py-2.5 sm:p-3 text-center text-sm font-semibold tabular-nums whitespace-nowrap";
@@ -234,11 +238,11 @@ export function BoxScoreTable({ stats }: { stats: BoxScoreStats }) {
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
-                    <th className={TH}>Pl</th>
+                    <th className={TH}>Place</th>
                     <th className={TH}>
                       {ev.eventName.endsWith("Relay") ? "Team" : "Athlete"}
                     </th>
-                    <th className={`${TH} text-center`}>Mark</th>
+                    <th className={TH_CENTER}>Mark</th>
                   </tr>
                 </thead>
                 <tbody>

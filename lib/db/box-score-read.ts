@@ -264,8 +264,8 @@ async function selectTrackField(gameId: string): Promise<EventAthleteStats[]> {
 
 /**
  * Sets isPr on each event row: a PR is a mark that beats every earlier mark
- * the same athlete has in the same event for the same team (so indoor and
- * outdoor records stay separate). Only strictly earlier meets count.
+ * the same athlete has in the same event in this sport and gender, across all
+ * seasons (so indoor and outdoor records stay separate). Only strictly earlier meets count.
  */
 async function markPersonalRecords(
   gameId: string,
@@ -273,8 +273,9 @@ async function markPersonalRecords(
 ): Promise<void> {
   if (athletes.length === 0) return;
   const [thisGame] = await db
-    .select({ teamId: game.teamId, date: game.date })
+    .select({ sport: team.sport, gender: team.gender, date: game.date })
     .from(game)
+    .innerJoin(team, eq(game.teamId, team.id))
     .where(eq(game.id, gameId));
   if (!thisGame) return;
 
@@ -290,13 +291,15 @@ async function markPersonalRecords(
     })
     .from(gameStatTrackField)
     .innerJoin(game, eq(gameStatTrackField.gameId, game.id))
+    .innerJoin(team, eq(game.teamId, team.id))
     .where(
       and(
         inArray(
           gameStatTrackField.athleteId,
           athletes.map((a) => a.athleteId),
         ),
-        eq(game.teamId, thisGame.teamId),
+        eq(team.sport, thisGame.sport),
+        eq(team.gender, thisGame.gender),
         isNull(game.deletedAt),
         lte(game.date, thisGame.date),
       ),

@@ -72,9 +72,9 @@ describe("Tier 2 Focus Area 1 — Empty & Null Inputs", () => {
   });
 
   it("safely formats undefined or null duration as 0:00.00", () => {
-    expect(formatDuration(0)).toBe("0:00.00");
+    expect(formatDuration(0)).toBe("0.00");
     // @ts-expect-error test runtime boundary safety
-    expect(formatDistance(null)).toBe("0.00");
+    expect(formatDistance(null)).toBe("0'0\"");
   });
 
   it("handles empty opponent name without error in formatOpponentName", () => {

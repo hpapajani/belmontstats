@@ -59,7 +59,7 @@ export const statShapeBySport: Record<SportName, StatShape> = {
 };
 
 /**
- * The 3 sports whose games sync automatically from MileSplit instead of
+ * The 3 sports whose games sync automatically from Athletic.net instead of
  * crew PIN entry (FR-027/028/031). Swim & dive was removed entirely on
  * 2026-12-12 (legal audit T2.10: no reliable data source). Drives `getEffectiveGameStatus`'s
  * `no_data_available` vs. `awaiting_stats` branch (lib/game/effective-
@@ -111,12 +111,12 @@ interface SportOffering {
   /**
    * NEW (002-full-season-data-rollout, FR-017/SC-003, Phase 8 T072/T073):
    * only meaningful for cross_country/track/outdoor_track
-   * (mileSplitTeamUrl) —
+   * (athleticNetTeamUrl) —
    * `null` everywhere else. Left blank until Phase 8 resolves Belmont's
    * real team/meet-page URLs, same deferred-URL-resolution pattern as
    * `maxPrepsTeamUrl`.
    */
-  mileSplitTeamUrl?: string | null;
+  athleticNetTeamUrl?: string | null;
 }
 
 /**
@@ -124,7 +124,7 @@ interface SportOffering {
  * `maxPrepsTeamUrlByGender`'s per-gender override when present. `null`
  * means "MaxPreps never creates Games for this team" — the ongoing sync
  * pipeline (lib/scraper/sync.ts, lib/scraper/run-sync.ts) treats that as
- * the signal to let the MileSplit stat sync create the Game
+ * the signal to let the Athletic.net stat sync create the Game
  * instead (Phase 8 finding: Belmont's cross country has no MaxPreps team
  * page at all).
  */
@@ -256,21 +256,19 @@ export const schoolConfig = {
     // No MaxPreps page exists for cross country at all (Phase 8 finding,
     // confirmed 404 under every URL pattern tried) — `maxPrepsTeamUrl`
     // stays null for both genders, which signals the ongoing sync
-    // (run-sync.ts) to let MileSplit create the Game instead of MaxPreps
+    // (run-sync.ts) to let Athletic.net create the Game instead of MaxPreps
     // (founder decision 2026-09-10).
     {
       sport: "cross_country",
       genders: ["boys", "girls"],
       maxPrepsTeamUrl: null,
-      mileSplitTeamUrl:
-        "https://ma.milesplit.com/teams/19194-belmont-high-school",
+      athleticNetTeamUrl: null, // TODO: set Belmont's Athletic.net team URL once the data source is confirmed
     },
     // Indoor/outdoor Track split (FR-002, FR-049) — two independent teams,
     // not one team competing in two seasons. MaxPreps does NOT split
     // indoor/outdoor — one boys page and one girls page cover the whole
     // year, so `track` and `outdoor_track` share identical MaxPreps URLs
-    // below. MileSplit likewise has no further subdivision (founder
-    // couldn't find one) — same one team page for both.
+    // below. Athletic.net is expected to use one team page for both.
     {
       sport: "track",
       genders: ["boys", "girls"],
@@ -280,8 +278,7 @@ export const schoolConfig = {
         girls:
           "https://www.maxpreps.com/ma/belmont/belmont-marauders/track-field/girls/",
       },
-      mileSplitTeamUrl:
-        "https://ma.milesplit.com/teams/19194-belmont-high-school",
+      athleticNetTeamUrl: null, // TODO: set Belmont's Athletic.net team URL once the data source is confirmed
     },
     {
       sport: "outdoor_track",
@@ -292,8 +289,7 @@ export const schoolConfig = {
         girls:
           "https://www.maxpreps.com/ma/belmont/belmont-marauders/track-field/girls/",
       },
-      mileSplitTeamUrl:
-        "https://ma.milesplit.com/teams/19194-belmont-high-school",
+      athleticNetTeamUrl: null, // TODO: set Belmont's Athletic.net team URL once the data source is confirmed
     },
     // Swim & dive removed 2026-12-12 (legal audit T2.10): no reliable
     // data source (SwimCloud blocks bots, and no coach export yet).

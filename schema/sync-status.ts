@@ -7,7 +7,7 @@ import { pgEnum, pgTable, timestamp } from "drizzle-orm/pg-core";
  * `lastSuccessAt` drives FR-038's staleness banner.
  */
 // "swimcloud" was removed 2026-12-12 (legal audit T2.10: swim & dive dropped).
-export const syncSourceEnum = pgEnum("sync_source", ["milesplit"]);
+export const syncSourceEnum = pgEnum("sync_source", ["athleticnet"]);
 
 export const syncStatus = pgTable("sync_status", {
   source: syncSourceEnum("source").primaryKey(),

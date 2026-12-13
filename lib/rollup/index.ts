@@ -1,6 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { athlete, game, rosterEntry, team } from "@/schema";
+import { athlete, game, rosterEntry, season, team } from "@/schema";
 import { gameStatCrossCountry } from "@/schema/stats/cross-country";
 import { gameStatDiamond } from "@/schema/stats/diamond";
 import { gameStatInvasion } from "@/schema/stats/invasion";
@@ -19,7 +19,7 @@ import {
   type SportName,
   type StatShape,
 } from "@/config/school.config";
-import { findPrs, formatEventName } from "@/lib/game/marks";
+import { compareEvents, findPrs, formatEventName } from "@/lib/game/marks";
 
 export interface SeasonLogEntry {
   gameId: string;
@@ -33,9 +33,24 @@ export interface SeasonLogEntry {
   isPr?: boolean;
 }
 
+/** An athlete's best mark in one event over their whole career in the sport. */
+export interface PersonalRecord {
+  eventName: string;
+  resultType: "time" | "distance";
+  resultValue: number;
+  gameId: string;
+  opponent: string;
+  date: string;
+}
+
 export type SportSummary =
   | { kind: "totals"; totals: Record<string, number> }
-  | { kind: "log"; entries: SeasonLogEntry[] }
+  | {
+      kind: "log";
+      entries: SeasonLogEntry[];
+      /** Track only: career bests, set on the newest season's section so they show once. */
+      records?: PersonalRecord[];
+    }
   | {
       kind: "record";
       wins: number;
@@ -238,16 +253,92 @@ async function selectTrackFieldLog(
   athleteId: string,
 ): Promise<SeasonLogEntry[]> {
   const entries = await selectTrackFieldRows(teamId, athleteId);
-  // Flag PRs: compare each mark with this athlete's earlier marks in the same event.
+  const [teamRow] = await db
+    .select({ sport: team.sport, gender: team.gender })
+    .from(team)
+    .where(eq(team.id, teamId));
+  if (!teamRow) return entries;
+  // PR = best ever in this sport, so compare against ALL seasons, not just this one.
+  const history = await selectTrackFieldHistory(
+    athleteId,
+    teamRow.sport,
+    teamRow.gender,
+  );
   const prs = findPrs(
-    entries.map((e) => ({
-      key: formatEventName(e.eventName ?? ""),
-      date: String(e.date),
-      value: e.resultValue ?? 0,
-      resultType: e.resultType ?? "time",
+    history.map((h) => ({
+      key: formatEventName(h.eventName),
+      date: String(h.date),
+      value: h.resultValue,
+      resultType: h.resultType,
     })),
   );
-  return entries.map((e, i) => ({ ...e, isPr: prs.has(i) }));
+  // Remember which (meet, event, mark) combos were PRs, then tag this season's rows.
+  const prKeys = new Set<string>();
+  history.forEach((h, i) => {
+    if (prs.has(i)) prKeys.add(`${h.gameId}|${formatEventName(h.eventName)}|${h.resultValue}`);
+  });
+  return entries.map((e) => ({
+    ...e,
+    isPr: prKeys.has(`${e.gameId}|${formatEventName(e.eventName ?? "")}|${e.resultValue}`),
+  }));
+}
+
+/** Every track result this athlete has in this sport and gender, across all seasons. */
+async function selectTrackFieldHistory(
+  athleteId: string,
+  sport: string,
+  gender: Gender,
+) {
+  return db
+    .select({
+      gameId: game.id,
+      opponent: game.opponent,
+      date: game.date,
+      eventName: gameStatTrackField.eventName,
+      resultType: gameStatTrackField.resultType,
+      resultValue: gameStatTrackField.resultValue,
+    })
+    .from(gameStatTrackField)
+    .innerJoin(game, eq(gameStatTrackField.gameId, game.id))
+    .innerJoin(team, eq(game.teamId, team.id))
+    .where(
+      and(
+        eq(gameStatTrackField.athleteId, athleteId),
+        eq(team.sport, sport as SportName),
+        eq(team.gender, gender),
+        isNull(game.deletedAt),
+      ),
+    );
+}
+
+/** Best mark per event across a whole career in the sport, in official meet order. */
+async function buildPersonalRecords(
+  athleteId: string,
+  sport: string,
+  gender: Gender,
+): Promise<PersonalRecord[]> {
+  const history = await selectTrackFieldHistory(athleteId, sport, gender);
+  const best = new Map<string, PersonalRecord>();
+  for (const h of history) {
+    const label = formatEventName(h.eventName);
+    const cur = best.get(label);
+    const better =
+      !cur ||
+      (h.resultType === "time"
+        ? h.resultValue < cur.resultValue
+        : h.resultValue > cur.resultValue);
+    if (better) {
+      best.set(label, {
+        eventName: label,
+        resultType: h.resultType,
+        resultValue: h.resultValue,
+        gameId: h.gameId,
+        opponent: h.opponent,
+        date: String(h.date),
+      });
+    }
+  }
+  return [...best.values()].sort(compareEvents);
 }
 
 async function selectTrackFieldRows(teamId: string, athleteId: string) {
@@ -407,9 +498,15 @@ export async function getAthleteSeasonRollup(
   }
 
   const teamRows = await db
-    .select({ teamId: team.id, sport: team.sport, gender: team.gender })
+    .select({
+      teamId: team.id,
+      sport: team.sport,
+      gender: team.gender,
+      seasonStart: season.startDate,
+    })
     .from(rosterEntry)
     .innerJoin(team, eq(rosterEntry.teamId, team.id))
+    .innerJoin(season, eq(team.seasonId, season.id))
     .where(eq(rosterEntry.athleteId, athleteId));
 
   const teams: TeamRollup[] = [];
@@ -425,6 +522,15 @@ export async function getAthleteSeasonRollup(
       row.teamId,
       athleteId,
     );
+    // Career PR table: attach it once per sport, to the newest season's section.
+    if (shape === "trackAndField" && summary.kind === "log") {
+      const newest = teamRows
+        .filter((r) => r.sport === row.sport && r.gender === row.gender)
+        .reduce((a, b) => (String(b.seasonStart) > String(a.seasonStart) ? b : a));
+      if (newest.teamId === row.teamId) {
+        summary.records = await buildPersonalRecords(athleteId, row.sport, row.gender);
+      }
+    }
     teams.push({
       teamId: row.teamId,
       sport,

@@ -41,7 +41,7 @@ independent sports: `"track"` (indoor, winter) and `"outdoor_track"`
 from outdoor's: some outdoor events require space indoor venues don't
 have (full-length throws, some jumps), and indoor adds its own
 short-track dash distances not run outdoors. This validates/labels what
-the MileSplit sync (`lib/scraper/stat-sync.ts`, `milesplit-source.ts`)
+the Athletic.net sync (`lib/scraper/stat-sync.ts`, `athleticnet-source.ts`)
 produces — it drives no manual entry-form UI, since indoor/outdoor track
 have no PIN-entry form at all (FR-027/028/031, both are auto-synced
 sports).

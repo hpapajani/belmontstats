@@ -15,12 +15,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   // SwimCloud was removed 2026-12-12 (legal audit T2.10: swim & dive dropped).
-  const milesplit = await getSyncHealth("milesplit");
+  const athleticnet = await getSyncHealth("athleticnet");
 
   return NextResponse.json({
-    milesplit: {
-      lastSuccessAt: milesplit.lastSuccessAt?.toISOString() ?? null,
-      stale: milesplit.stale,
+    athleticnet: {
+      lastSuccessAt: athleticnet.lastSuccessAt?.toISOString() ?? null,
+      stale: athleticnet.stale,
     },
   });
 }

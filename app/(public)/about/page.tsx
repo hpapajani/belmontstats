@@ -52,7 +52,7 @@ export default function AboutPage() {
           <h2 className="text-[1.0625rem] font-bold">Scraper syncs</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             Game schedules and final scores sync with public sources,
-            including MaxPreps and MileSplit, to confirm match slates, meet dates,
+            including MaxPreps and Athletic.net, to confirm match slates, meet dates,
             and dual-meet track outcomes.
           </p>
         </div>
@@ -113,7 +113,7 @@ export default function AboutPage() {
               </a>
             </span>
           ))}
-          . Schedules and results come from MaxPreps and MileSplit. See the{" "}
+          . Schedules and results come from MaxPreps and Athletic.net. See the{" "}
           <Link href="/privacy" className="underline">
             privacy page
           </Link>{" "}

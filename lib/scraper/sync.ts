@@ -157,7 +157,7 @@ function resolveTeamIdForDate(
   return match?.teamId ?? null;
 }
 
-/** Exported for reuse by run-sync.ts (the MileSplit stat pipeline) — same lookup, resolved for today's date. */
+/** Exported for reuse by run-sync.ts (the Athletic.net stat pipeline) — same lookup, resolved for today's date. */
 export async function findCurrentTeamId(
   sport: SportName,
   gender: Gender,

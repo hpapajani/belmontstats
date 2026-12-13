@@ -25,6 +25,8 @@ import { dataCreditFor } from "@/lib/ui/data-credit";
 import { ScheduleSection } from "./schedule-section";
 import { CoverageNote } from "@/components/coverage-note";
 import { formatDisplayDate } from "@/lib/game/format-date";
+import { getTeamEventLeaders } from "@/lib/db/track-leaders";
+import { SeasonLeaders } from "./season-leaders";
 
 export const revalidate = 300;
 
@@ -132,6 +134,9 @@ export default async function TeamPage({
   const allGamesDescending = [...data.games].sort(byDateDescending);
   const headerBgImage = getTeamHeaderImage(data.sport, data.gender);
   const teamName = formatSportLabel(data.sport, data.gender);
+  // Track teams get a "Season leaders" card (best marks per event).
+  const isTrackTeam = data.sport === "track" || data.sport === "outdoor_track";
+  const leaders = isTrackTeam ? await getTeamEventLeaders(effectiveTeamId) : [];
 
   return (
     <main className="grid gap-3.5">
@@ -181,6 +186,11 @@ export default async function TeamPage({
           <a href="#schedule" className="band-tab">
             Schedule
           </a>
+          {leaders.length > 0 && (
+            <a href="#leaders" className="band-tab">
+              Leaders
+            </a>
+          )}
           <a href="#roster" className="band-tab">
             Roster
           </a>
@@ -292,6 +302,7 @@ export default async function TeamPage({
           )}
         </section>
       </div>
+      {leaders.length > 0 && <SeasonLeaders leaders={leaders} />}
     </main>
   );
 }

@@ -121,7 +121,7 @@ describe("Hero slideshow and home page (StatMuse-style redesign)", () => {
       );
       expect(aboutContent).toContain("Release 1.3 alpha");
       expect(aboutContent).toContain("Student managers and volunteer crews");
-      expect(aboutContent).toContain("MaxPreps and MileSplit");
+      expect(aboutContent).toContain("MaxPreps and Athletic.net");
       expect(aboutContent).toContain("Community disclaimer");
       expect(aboutContent).toContain("Track and field distance marks and times round to two decimal places");
     });

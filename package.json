@@ -21,7 +21,6 @@
     "seed:2025-26-season-teams": "tsx --env-file=.env scripts/seed-2025-26-season-teams.ts",
     "seed:2026-fall": "tsx --env-file=.env scripts/seed-2026-fall.ts",
     "backfill:maxpreps": "tsx --env-file=.env scripts/backfill-maxpreps.ts",
-    "backfill:milesplit": "tsx --env-file=.env scripts/backfill-milesplit.ts",
     "backfill:class-year": "tsx --env-file=.env scripts/backfill-class-year.ts"
   },
   "dependencies": {
