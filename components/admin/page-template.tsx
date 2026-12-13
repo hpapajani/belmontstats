@@ -74,4 +74,4 @@ export const btn = {
 } as const;
 
 export const field =
-  "min-h-11 w-full rounded-ctl border border-line bg-raise px-3 text-[15px] text-fg placeholder:text-muted";
+  "min-h-11 w-full rounded-ctl border border-muted bg-raise px-3 text-[15px] text-fg placeholder:text-muted";

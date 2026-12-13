@@ -14,23 +14,23 @@ const ALL_STATUSES: GameStatus[] = [
 
 /** T089, FR-042: 3 visual tiers across all 7 game_status values (docs/v2/v2-design.md "Status pill (updated)"). */
 describe("tierClassName", () => {
-  it("maps the 2 informational statuses to the gray-outline tier", () => {
-    expect(tierClassName("final_score_only")).toContain("border-gray-400");
-    expect(tierClassName("no_data_available")).toContain("border-gray-400");
+  it("maps the 2 informational statuses to the muted-outline tier", () => {
+    expect(tierClassName("final_score_only")).toContain("text-muted");
+    expect(tierClassName("no_data_available")).toContain("text-muted");
   });
 
-  it("maps stats_synced to the navy tier", () => {
-    expect(tierClassName("stats_synced")).toContain("bg-navy");
+  it("maps stats_synced to the neutral tier", () => {
+    expect(tierClassName("stats_synced")).toContain("bg-raise");
   });
 
-  it("maps every other status (action-relevant + unlisted) to the maroon tier, unchanged from v1", () => {
+  it("maps every other status (action-relevant + unlisted) to the warning tier", () => {
     for (const status of [
       "scheduled",
       "awaiting_stats",
       "stats_submitted",
       "corrected",
     ] as const) {
-      expect(tierClassName(status)).toContain("bg-maroon");
+      expect(tierClassName(status)).toContain("bg-warning-bg");
     }
   });
 

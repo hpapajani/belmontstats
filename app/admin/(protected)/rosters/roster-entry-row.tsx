@@ -5,7 +5,7 @@ import type { AdminRosterEntry } from "@/lib/db/roster-admin";
 import { undoToast } from "@/components/admin/undo-toast";
 
 // Edit boxes are wide enough to type in and wrap onto new lines on a phone.
-const INPUT_SM = "min-h-11 w-full min-w-0 rounded-ctl border border-line bg-raise px-2 text-[15px] text-fg";
+const INPUT_SM = "min-h-11 w-full min-w-0 rounded-ctl border border-muted bg-raise px-2 text-[15px] text-fg";
 const SMALL_BUTTON = "t-button min-h-11 rounded-ctl border border-line bg-panel px-3 text-fg hover:bg-raise disabled:opacity-50";
 
 /** One roster line with inline edit (grade, jersey number) and remove (T021). */
