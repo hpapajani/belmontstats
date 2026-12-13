@@ -1,86 +1,72 @@
-import { getSyncHealth } from "@/lib/scraper/sync-lock";
+import type { Metadata } from "next";
+import { AdminPage } from "@/components/admin/page-template";
+import { Banner } from "@/components/admin/banner";
+import { formatWhen } from "@/lib/admin/format";
+import { getSourceRows, type SourceStatus } from "@/lib/scraper/sync-log";
 import { SyncTriggerButton } from "./sync-trigger-button";
 
+export const metadata: Metadata = { title: "Sync · Admin" };
 export const dynamic = "force-dynamic";
 
-function formatLastSuccess(lastSuccessAt: Date | null): string {
-  if (!lastSuccessAt) {
-    return "never";
-  }
-  return lastSuccessAt.toISOString().slice(0, 10);
-}
+/** Which URL piece each source's Run now button calls, and its button text. */
+const RUN: Record<string, { route: string; label: string }> = {
+  maxpreps_schedule: { route: "maxpreps", label: "Update schedules" },
+  athleticnet: { route: "athleticnet", label: "Run now" },
+  maxpreps_backfill: { route: "maxpreps-backfill", label: "Run backfill" },
+};
+
+// The word carries the meaning, color only helps.
+const STATUS_TEXT: Record<SourceStatus, { word: string; className: string }> = {
+  ok: { word: "Working", className: "text-win" },
+  stale: { word: "Stale", className: "text-warning" },
+  failing: { word: "Failing", className: "text-danger" },
+  not_set_up: { word: "Not set up", className: "text-muted" },
+};
 
 /**
- * Admin sync screen (T064, FR-030/FR-038 AMENDED, FR-041): Athletic.net
- * manual-trigger button plus a sync-health warning banner
- * when it hasn't succeeded in 14+ days (FR-038, SC-014).
+ * Sync: one row per data source (what it updates, last run, result, next run, status, Run now).
+ * Everything comes from getSourceRows(), which reads the sync_run log table.
  */
 export default async function SyncPage() {
-  // SwimCloud was removed 2026-12-12 (legal audit T2.10: swim & dive dropped).
-  const athleticnet = await getSyncHealth("athleticnet");
-  const staleSources = [
-    athleticnet.stale && {
-      name: "Athletic.net",
-      lastSuccessAt: athleticnet.lastSuccessAt,
-    },
-  ].filter((s): s is { name: string; lastSuccessAt: Date | null } =>
-    Boolean(s),
-  );
+  const rows = await getSourceRows();
+  const now = new Date();
+  // A banner only for sources that are SET UP and are failing or stale (a not-set-up source is not a problem).
+  const problems = rows.filter((r) => r.status === "failing" || r.status === "stale");
 
   return (
-    <>
-      <h1 className="athletic-title text-2xl font-bold text-navy">Sync</h1>
+    <AdminPage title="Sync">
+      <div className="space-y-4">
+        {problems.map((r) => (
+          <Banner key={r.key} variant={r.status === "failing" ? "danger" : "warning"} title={`${r.label} is ${r.status === "failing" ? "failing" : "out of date"}.`}>
+            Last run: {formatWhen(r.lastRunAt, now)}. {r.lastResult}
+          </Banner>
+        ))}
 
-      {staleSources.length > 0 && (
-        <section className="rounded-2xl border border-amber-300 bg-amber-50 p-6 shadow-sm">
-          <h2 className="font-display text-sm font-semibold tracking-wider text-amber-800 uppercase">
-            Sync health warning
-          </h2>
-          <ul className="mt-2 space-y-1 text-sm text-amber-900">
-            {staleSources.map((s) => (
-              <li key={s.name}>
-                {s.name} sync hasn&apos;t succeeded since{" "}
-                {formatLastSuccess(s.lastSuccessAt)}.
+        <ul className="border-t border-line">
+          {rows.map((r) => {
+            const run = RUN[r.key]!;
+            const st = STATUS_TEXT[r.status];
+            return (
+              <li key={r.key} className="grid gap-3 border-b border-line py-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)_13rem] md:items-start">
+                <div>
+                  <h2 className="t-section">{r.label}</h2>
+                  <p className="t-body text-muted">{r.updates}</p>
+                  <p className={`t-label mt-1 font-semibold ${st.className}`}>{st.word}</p>
+                </div>
+                <dl className="t-body grid grid-cols-[6rem_minmax(0,1fr)] gap-x-3 gap-y-1">
+                  <dt className="t-label">Last run</dt>
+                  <dd>{formatWhen(r.lastRunAt, now)}</dd>
+                  <dt className="t-label">Result</dt>
+                  <dd className="break-words">{r.lastResult}</dd>
+                  <dt className="t-label">Next run</dt>
+                  <dd>{r.onCron ? (r.nextRunAt ? `${formatWhen(r.nextRunAt, now)} (runs daily)` : "Runs daily") : "Manual only"}</dd>
+                </dl>
+                <SyncTriggerButton route={run.route} label={run.label} disabledReason={r.notSetUpReason} />
               </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="rounded-2xl border border-navy/20 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-base font-semibold tracking-wider text-navy uppercase dark:text-white">
-              Schedule Scan
-            </h2>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Scans every configured MaxPreps team schedule and updates upcoming games and scores
-              without creating duplicate records. Runs automatically every 6 hours; the button runs
-              the same scan on demand. It can take a minute or two.
-            </p>
-          </div>
-        </div>
-        <div className="mt-4">
-          <SyncTriggerButton source="maxpreps" label="All Schedules" />
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-        <h2 className="font-display text-sm font-semibold tracking-wider text-navy uppercase">
-          Athletic.net
-        </h2>
-        <p className="mt-1 text-sm text-gray-500">
-          Last successful sync: {formatLastSuccess(athleticnet.lastSuccessAt)}
-        </p>
-        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          Heads up: the Athletic.net source is not built yet, so this button
-          will report an error until it is. Belmont&apos;s Athletic.net team URL also still needs
-          to be set in config/school.config.ts.
-        </p>
-        <div className="mt-3">
-          <SyncTriggerButton source="athleticnet" label="Athletic.net" />
-        </div>
-      </section>
-    </>
+            );
+          })}
+        </ul>
+      </div>
+    </AdminPage>
   );
 }

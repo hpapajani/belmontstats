@@ -2,53 +2,30 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { SyncSource } from "@/lib/scraper/types";
-
-const PRIMARY_BUTTON =
-  "font-display min-h-11 rounded-lg bg-navy px-6 text-xs font-semibold tracking-widest text-white uppercase shadow-md transition hover:bg-navy-light disabled:opacity-50";
+import { btn } from "@/components/admin/page-template";
 
 /**
- * Manual "sync now" trigger (T064, FR-030 AMENDED) — always a
- * single-source button, never a combined "sync all." `source` accepts
- * "maxpreps" too, even though it isn't a `SyncSource` (no lock/
- * sync_status row) — the admin route handles it as a separate case.
+ * "Run now" button for one source. `route` is the last part of /api/admin/sync/<route>.
+ * When `disabledReason` is set the button is disabled and the reason is shown beside it
+ * (a sentence, not a tooltip, so it also works on a phone).
  */
-export function SyncTriggerButton({
-  source,
-  label,
-}: {
-  source: SyncSource | "maxpreps";
-  label: string;
-}) {
+export function SyncTriggerButton({ route, label, disabledReason }: { route: string; label: string; disabledReason?: string | null }) {
   const router = useRouter();
-  const [state, setState] = useState<"idle" | "loading" | "success" | "error">(
-    "idle",
-  );
+  const [state, setState] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
 
   async function handleClick() {
     setState("loading");
     setMessage(null);
     try {
-      const response = await fetch(`/api/admin/sync/${source}`, {
-        method: "POST",
-      });
-      const body = await response.json();
-      if (!response.ok) {
-        throw new Error(body.message ?? "Something went wrong");
-      }
+      const res = await fetch(`/api/admin/sync/${route}`, { method: "POST" });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.message ?? "Something went wrong");
       setState("success");
-      // The MaxPreps route also reports how many teams it scanned; Athletic.net doesn't.
-      setMessage(
-        body.teamsProcessed !== undefined
-          ? `Synced ${body.teamsProcessed} team(s): ${body.resultsUpdated} game(s) updated.`
-          : `Synced: ${body.resultsUpdated} result(s) updated.`,
-      );
-      // "Last successful sync" (and the stale-sync warning banner) are
-      // rendered server-side from sync_status — without this they'd keep
-      // showing the pre-sync date until the admin manually reloads,
-      // making a successful sync look like it did nothing.
-      router.refresh();
+      if (body.stoppedEarly) setMessage(`Stopped early after adding ${body.resultsUpdated} games. Run again to finish.`);
+      else if (body.teamsProcessed !== undefined) setMessage(`Checked ${body.teamsProcessed} teams, ${body.resultsUpdated} games updated.`);
+      else setMessage(`Done. ${body.resultsUpdated} updated.`);
+      router.refresh(); // re-reads the table so "Last run" and "Result" show this run
     } catch (err) {
       setState("error");
       setMessage(err instanceof Error ? err.message : "Something went wrong");
@@ -56,32 +33,22 @@ export function SyncTriggerButton({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col items-start gap-1">
       <button
         type="button"
         onClick={handleClick}
-        disabled={state === "loading"}
+        disabled={state === "loading" || Boolean(disabledReason)}
         aria-busy={state === "loading"}
-        className={`${PRIMARY_BUTTON} inline-flex items-center gap-2`}
+        className={`${btn.base} ${btn.secondary}`}
       >
-        {state === "loading" && (
-          <span
-            aria-hidden="true"
-            className="h-3 w-3 animate-spin rounded-full border-2 border-white/40 border-t-white"
-          />
-        )}
-        {state === "loading" ? "Syncing..." : `Sync ${label} now`}
+        {state === "loading" ? "Running…" : label}
       </button>
+      {/* We cannot promise the run survives leaving the page, so we do not say it can. */}
+      {state === "loading" && <p className="t-label">Running. Keep this page open until it finishes.</p>}
+      {disabledReason && <p className="t-label max-w-xs">{disabledReason}</p>}
       {message && (
-        <p
-          role={state === "error" ? "alert" : "status"}
-          className={`rounded-lg border px-3 py-2 text-sm font-medium ${
-            state === "error"
-              ? "border-red-200 bg-red-50 text-red-700"
-              : "border-green-200 bg-green-50 text-green-700"
-          }`}
-        >
-          {state === "error" ? "⚠ " : "✓ "}
+        <p role={state === "error" ? "alert" : "status"} className={`t-label ${state === "error" ? "text-danger" : "text-fg"}`}>
+          {state === "error" ? "Problem: " : ""}
           {message}
         </p>
       )}
