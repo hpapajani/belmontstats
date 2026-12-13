@@ -1,23 +1,29 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import type { AdminRosterEntry } from "@/lib/db/roster-admin";
+import { undoToast } from "@/components/admin/undo-toast";
 
-const INPUT_SM =
-  "min-h-9 w-20 rounded-lg border border-gray-200 bg-gray-50 px-2 text-sm outline-none focus:border-maroon";
-const SMALL_BUTTON =
-  "font-display min-h-9 rounded-lg border border-gray-200 px-3 text-xs font-semibold tracking-widest text-navy uppercase hover:bg-gray-50";
+// Edit boxes are wide enough to type in and wrap onto new lines on a phone.
+const INPUT_SM = "min-h-11 w-full min-w-0 rounded-ctl border border-line bg-raise px-2 text-[15px] text-fg";
+const SMALL_BUTTON = "t-button min-h-11 rounded-ctl border border-line bg-panel px-3 text-fg hover:bg-raise disabled:opacity-50";
 
 /** One roster line with inline edit (grade, jersey number) and remove (T021). */
 export function RosterEntryRow({
   teamId,
+  teamLabel,
   entry,
+  highlighted,
+  onChanged,
 }: {
   teamId: string;
+  teamLabel: string;
   entry: AdminRosterEntry;
+  /** True for the row just added, so it is easy to spot. */
+  highlighted: boolean;
+  /** Called after any change so the workspace re-fetches the roster (no page reload). */
+  onChanged: () => void | Promise<void>;
 }) {
-  const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [firstName, setFirstName] = useState(entry.firstName);
   const [lastName, setLastName] = useState(entry.lastName);
@@ -63,7 +69,7 @@ export function RosterEntryRow({
         throw new Error(body.message ?? "Something went wrong");
       }
       setEditing(false);
-      router.refresh();
+      await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -88,7 +94,7 @@ export function RosterEntryRow({
       if (!response.ok) {
         throw new Error(body.message ?? "Something went wrong");
       }
-      router.refresh(); // reload the list so the badge and button update
+      await onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -96,29 +102,47 @@ export function RosterEntryRow({
     }
   }
 
+  /**
+   * Remove happens at once, then a 6-second Undo toast appears. Undo re-adds the SAME athlete
+   * (reuseAthleteId) with the same number and goalie flag, so nothing is lost.
+   */
   async function handleRemove() {
     setError(null);
     setPending(true);
     try {
-      const response = await fetch(
-        `/api/admin/rosters/${teamId}/${entry.athleteId}`,
-        { method: "DELETE" },
-      );
+      const response = await fetch(`/api/admin/rosters/${teamId}/${entry.athleteId}`, { method: "DELETE" });
       if (!response.ok) {
         const body = await response.json();
         throw new Error(body.message ?? "Something went wrong");
       }
-      router.refresh();
+      await onChanged();
+      undoToast(`Removed ${entry.firstName} ${entry.lastName} from ${teamLabel}`, async () => {
+        await fetch("/api/admin/rosters", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            teamId,
+            firstName: entry.firstName,
+            lastName: entry.lastName,
+            classYear: entry.classYear ?? 0,
+            reuseAthleteId: entry.athleteId,
+            jerseyNumber: entry.jerseyNumber,
+            isGoalie: entry.isGoalie,
+          }),
+        });
+        await onChanged();
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
       setPending(false);
     }
   }
 
   if (editing) {
     return (
-      <li className="flex flex-wrap items-center gap-3 py-3">
-        <label className="flex items-center gap-1 text-xs text-gray-600">
+      <li className="grid grid-cols-2 items-end gap-3 border-b border-line py-3 sm:grid-cols-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+        <label className="t-label flex flex-col gap-1">
           First name
           <input
             type="text"
@@ -128,7 +152,7 @@ export function RosterEntryRow({
             className={INPUT_SM}
           />
         </label>
-        <label className="flex items-center gap-1 text-xs text-gray-600">
+        <label className="t-label flex flex-col gap-1">
           Last name
           <input
             type="text"
@@ -139,7 +163,7 @@ export function RosterEntryRow({
           />
         </label>
         {hasClassYear ? (
-          <label className="flex items-center gap-1 text-xs text-gray-600">
+          <label className="t-label flex flex-col gap-1">
             Grad. year
             <input
               type="number"
@@ -150,7 +174,7 @@ export function RosterEntryRow({
           </label>
         ) : (
           <>
-            <label className="flex items-center gap-1 text-xs text-gray-600">
+            <label className="t-label flex flex-col gap-1">
               Grade
               <select
                 value={grade}
@@ -163,7 +187,7 @@ export function RosterEntryRow({
                 <option value="12">12</option>
               </select>
             </label>
-            <label className="flex items-center gap-1 text-xs text-gray-600">
+            <label className="t-label flex flex-col gap-1">
               Grad. year (optional)
               <input
                 type="number"
@@ -174,7 +198,7 @@ export function RosterEntryRow({
             </label>
           </>
         )}
-        <label className="flex items-center gap-1 text-xs text-gray-600">
+        <label className="t-label flex flex-col gap-1">
           #
           <input
             type="number"
@@ -183,6 +207,7 @@ export function RosterEntryRow({
             className={INPUT_SM}
           />
         </label>
+        <div className="col-span-full flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={handleSave}
@@ -198,8 +223,9 @@ export function RosterEntryRow({
         >
           Cancel
         </button>
+        </div>
         {error && (
-          <p role="alert" className="w-full text-sm text-red-600">
+          <p role="alert" className="t-body w-full text-danger">
             {error}
           </p>
         )}
@@ -208,17 +234,17 @@ export function RosterEntryRow({
   }
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 py-3">
-      <span className="text-sm">
-        <span className="font-semibold text-navy">
+    <li className={`flex flex-wrap items-center justify-between gap-3 border-b border-line py-2 ${highlighted ? "bg-raise" : ""}`}>
+      <span className="t-body">
+        <span className="font-semibold">
           {entry.firstName} {entry.lastName}
         </span>
         {entry.isHidden && (
-          <span className="ml-2 rounded bg-maroon px-1.5 py-0.5 text-[0.6875rem] font-semibold text-white">
+          <span className="t-label ml-2 rounded-chip border border-line px-1.5 py-0.5">
             Hidden from public
           </span>
         )}
-        <span className="ml-2 text-gray-500">
+        <span className="ml-2 text-muted">
           {entry.isAlumnus ? "Alumnus" : `Grade ${entry.grade ?? "—"}`}
           {entry.jerseyNumber !== null ? ` · #${entry.jerseyNumber}` : ""}
         </span>
@@ -243,13 +269,13 @@ export function RosterEntryRow({
           type="button"
           onClick={handleRemove}
           disabled={pending}
-          className={`${SMALL_BUTTON} text-maroon`}
+          className={`${SMALL_BUTTON} text-danger`}
         >
           Remove
         </button>
       </div>
       {error && (
-        <p role="alert" className="w-full text-sm text-red-600">
+        <p role="alert" className="t-body w-full text-danger">
           {error}
         </p>
       )}

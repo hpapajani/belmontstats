@@ -322,7 +322,7 @@ export const schoolConfig = {
       sport: "basketball",
       gender: "boys",
       season: "winter",
-      genders: ["boys", "girls"],
+      genders: ["boys"], // was ["boys","girls"], which listed basketball twice and let the sync fetch the girls team from the boys page
       maxPrepsTeamUrl:
         "https://www.maxpreps.com/ma/belmont/belmont-marauders/basketball/",
     },

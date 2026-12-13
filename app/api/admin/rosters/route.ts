@@ -14,6 +14,7 @@ interface CreateRosterBody {
   classYear: number;
   reuseAthleteId: string | null;
   jerseyNumber: number | null;
+  isGoalie: boolean;
 }
 
 function parseBody(body: unknown): CreateRosterBody | null {
@@ -27,6 +28,7 @@ function parseBody(body: unknown): CreateRosterBody | null {
     classYear,
     reuseAthleteId,
     jerseyNumber,
+    isGoalie,
   } = body as Record<string, unknown>;
   if (
     typeof teamId !== "string" ||
@@ -36,7 +38,8 @@ function parseBody(body: unknown): CreateRosterBody | null {
     (reuseAthleteId !== null && typeof reuseAthleteId !== "string") ||
     (jerseyNumber !== undefined &&
       jerseyNumber !== null &&
-      typeof jerseyNumber !== "number")
+      typeof jerseyNumber !== "number") ||
+    (isGoalie !== undefined && typeof isGoalie !== "boolean")
   ) {
     return null;
   }
@@ -47,6 +50,7 @@ function parseBody(body: unknown): CreateRosterBody | null {
     classYear,
     reuseAthleteId: reuseAthleteId ?? null,
     jerseyNumber: (jerseyNumber as number | null | undefined) ?? null,
+    isGoalie: (isGoalie as boolean | undefined) ?? false,
   };
 }
 
