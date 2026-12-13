@@ -118,7 +118,7 @@ export function LiveScreen(props: Props) {
           </form>
         )}
       </div>
-      <Link href={`/entry/${props.gameId}?form=classic`} className="text-center text-sm text-muted underline">
+      <Link href={`/entry/${props.gameId}?form=postgame`} className="text-center text-sm text-muted underline">
         Use the post-game form instead
       </Link>
     </main>

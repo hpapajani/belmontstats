@@ -7,6 +7,7 @@ import { contributionRecord, game, gameEvent, gameStatBasketball, gameStatInvasi
 import { POST as startSession } from "@/app/api/entry/[gameId]/session/route";
 import { GET as readEvents, POST as sendEvents } from "@/app/api/entry/[gameId]/events/route";
 import { POST as finish } from "@/app/api/entry/[gameId]/finish/route";
+import { POST as postGameSubmit } from "@/app/api/entry/[gameId]/route";
 import { crewCookieName, signCrewToken } from "@/lib/auth/crew-session";
 import { resetDb } from "../helpers/db";
 import { seedAthlete, seedGame } from "../helpers/seed";
@@ -217,5 +218,37 @@ describe("Finish (publish)", () => {
     const { gameId } = await seedGame({ sport: "soccer", gender: "boys" });
     const res = await finish(new NextRequest(url(gameId, "finish"), { method: "POST", body: JSON.stringify({ contributorName: "J" }) }), params(gameId));
     expect(res.status).toBe(401);
+  });
+});
+
+describe("post-game form submit (cookie instead of PIN)", () => {
+  const submitWith = (gameId: string, headers: Record<string, string>, stats: unknown[]) =>
+    postGameSubmit(
+      new NextRequest(`http://localhost/api/entry/${gameId}`, { method: "POST", headers, body: JSON.stringify({ contributorName: "J. Smith", stats }) }),
+      params(gameId),
+    );
+
+  it("saves the stats when the crew cookie is valid and no PIN is sent", async () => {
+    const { gameId, teamId } = await seedGame({ sport: "soccer", gender: "boys" });
+    const athleteId = await seedAthlete(teamId);
+    const res = await submitWith(gameId, crew(gameId), [{ athleteId, statFields: { goals: 2, assists: 1, shots: 3, saves: 0 } }]);
+    expect(res.status).toBe(200);
+    const rows = await db.select().from(gameStatInvasion).where(eq(gameStatInvasion.gameId, gameId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.goals).toBe(2);
+  });
+
+  it("answers 401 with no cookie and no PIN", async () => {
+    const { gameId, teamId } = await seedGame({ sport: "soccer", gender: "boys" });
+    const athleteId = await seedAthlete(teamId);
+    const res = await submitWith(gameId, {}, [{ athleteId, statFields: { goals: 1 } }]);
+    expect(res.status).toBe(401);
+  });
+
+  it("answers 403 when the PIN was revoked, even with a valid cookie", async () => {
+    const { gameId, teamId } = await seedGame({ sport: "soccer", gender: "boys", pinRevoked: true });
+    const athleteId = await seedAthlete(teamId);
+    const res = await submitWith(gameId, crew(gameId), [{ athleteId, statFields: { goals: 1 } }]);
+    expect(res.status).toBe(403);
   });
 });

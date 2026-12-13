@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { assertValidPin } from "@/lib/auth/pin";
+import { assertCrewAccess } from "@/lib/auth/crew-access";
 import { submitBoxScore } from "@/lib/db/box-score";
 import { getClientIpFromHeaders } from "@/lib/http/client-ip";
 import { toErrorResponse } from "@/lib/errors";
@@ -10,7 +11,8 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_NAME_LENGTH = 60;
 
 interface EntryRequestBody {
-  pin: string;
+  /** The old forms send the access code with every submit. The new post-game form sends none and uses its cookie. */
+  pin: string | null;
   contributorName: string;
   stats: { athleteId: string; statFields: unknown }[];
 }
@@ -21,7 +23,7 @@ function parseBody(body: unknown): EntryRequestBody | null {
   }
   const { pin, contributorName, stats } = body as Record<string, unknown>;
   if (
-    typeof pin !== "string" ||
+    (pin !== undefined && typeof pin !== "string") ||
     typeof contributorName !== "string" ||
     contributorName.trim().length === 0 ||
     contributorName.length > MAX_NAME_LENGTH ||
@@ -29,7 +31,7 @@ function parseBody(body: unknown): EntryRequestBody | null {
   ) {
     return null;
   }
-  return { pin, contributorName, stats: stats as EntryRequestBody["stats"] };
+  return { pin: pin ?? null, contributorName, stats: stats as EntryRequestBody["stats"] };
 }
 
 /** Thin per ARCH-001: parse input, call services, return response. */
@@ -61,7 +63,12 @@ export async function POST(
   }
 
   try {
-    await assertValidPin(gameId, body.pin, getClientIpFromHeaders(request.headers));
+    // Two ways in: a PIN in the body (old forms) or the crew cookie (live screen and new post-game form).
+    if (body.pin !== null) {
+      await assertValidPin(gameId, body.pin, getClientIpFromHeaders(request.headers));
+    } else {
+      await assertCrewAccess(gameId, request);
+    }
     const result = await submitBoxScore({
       gameId,
       contributorName: body.contributorName,

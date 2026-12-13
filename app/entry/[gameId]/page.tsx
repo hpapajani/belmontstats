@@ -4,6 +4,7 @@ import { getEntryPageData } from "@/lib/db/entry-page-data";
 import { Logo } from "@/components/logo";
 import { EntryForm } from "./entry-form";
 import { LiveScreen } from "./live/live-screen";
+import { PostGameScreen } from "./post-game/post-game-screen";
 import { isLiveSport } from "@/config/live-actions";
 import { formatDisplayDate } from "@/lib/game/format-date";
 
@@ -27,8 +28,12 @@ export default async function EntryPage({
   );
 
   // Soccer, field hockey, lacrosse, ice hockey and basketball use the live screen.
-  // "?form=classic" still opens the old post-game form, as a fallback while live tracking is new.
+  // "?form=postgame" opens the new dark post-game form (tile grid + steppers).
+  // "?form=classic" still opens the old post-game form, as a fallback until the new one has been used in real games.
   const live = isLiveSport(data.sport);
+  if (isLiveSport(data.sport) && form === "postgame") {
+    return <PostGameScreen gameId={data.gameId} sport={data.sport} shape={data.shape} opponent={data.opponent} roster={roster} />;
+  }
   if (isLiveSport(data.sport) && form !== "classic") {
     return <LiveScreen gameId={data.gameId} sport={data.sport} opponent={data.opponent} roster={roster} />;
   }

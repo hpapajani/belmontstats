@@ -73,6 +73,16 @@ function basketballFields(c: Counts) {
 }
 
 /**
+ * One player's action counts -> the numbers the box score publishes for that sport.
+ * The post-game form uses this too, so live tracking and the post-game form always agree.
+ */
+export function statFieldsFromCounts(shape: StatShape, counts: Counts): Record<string, number> {
+  if (shape === "basketball") return basketballFields(counts);
+  if (shape === "invasion") return invasionFields(counts);
+  throw new Error(`No stat fields for the "${shape}" stat shape`);
+}
+
+/**
  * Builds the list that the existing publish code (buildStatRows) already understands:
  * [{ athleteId, statFields: {...} }, ...]. Reusing that code means the same
  * validation protects live tracking and the old forms.
