@@ -26,7 +26,8 @@ export function formatShortDay(iso: string): string {
 /** "Sat Dec 13" */
 export function formatWeekdayDay(iso: string): string {
   const d = new Date(`${iso}T12:00:00Z`);
-  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(d);
+  // en-US prints "Sun, Dec 13"; the admin style drops the comma: "Sun Dec 13".
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }).format(d).replace(",", "");
 }
 
 /**

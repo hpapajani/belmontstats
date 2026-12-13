@@ -28,9 +28,9 @@ describe("Root error boundary (app/error.tsx)", () => {
   });
 });
 
-describe("Admin error boundary (app/admin/error.tsx)", () => {
+describe("Admin error boundary (app/admin/(protected)/error.tsx, renders inside the layout so the nav stays)", () => {
   const source = fs.readFileSync(
-    path.resolve(import.meta.dirname, "../../app/admin/error.tsx"),
+    path.resolve(import.meta.dirname, "../../app/admin/(protected)/error.tsx"),
     "utf-8",
   );
   const normalized = source.replace(/\s+/g, " ");
@@ -46,6 +46,12 @@ describe("Admin error boundary (app/admin/error.tsx)", () => {
 
   it("wires retry action to reset callback", () => {
     expect(source).toMatch(/onClick=\{reset\}/);
+  });
+
+  it("shows a Retry button and a short reference code", () => {
+    expect(normalized).toContain("Retry");
+    expect(normalized).toContain("Reference code");
+    expect(normalized).toContain("error.digest");
   });
 
   it("provides link to admin games page", () => {

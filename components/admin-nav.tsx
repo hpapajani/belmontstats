@@ -6,22 +6,48 @@ import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 
 /**
- * Persistent admin nav bar (FR-040, FR-044, FR-045, T010): desktop shows
- * the full horizontal link row inline in the header; mobile collapses to
- * a hamburger toggle that opens the same links in a `<dialog>`, reusing
- * the native `<dialog>` element for Escape-to-close and for making the
- * rest of the page inert (unclickable/untabbable) while open — the same
- * pattern `EditGameButton`/`RevokePinButton` already use. Native
- * `<dialog>` does NOT, on its own, wrap Tab back into itself once focus
- * reaches the last focusable element inside it — Tab instead escapes to
- * the browser's own UI (confirmed via a Playwright test that caught this
- * during Human Review Gate 2's manual-verification pass). The
- * `onKeyDown` handler below adds that wrap-around explicitly, which is
- * what FR-045's "focus-trap" requirement actually needs.
+ * Persistent admin nav bar. From 640px wide the full link row shows in the header;
+ * below that it collapses to a hamburger that opens the same links in a native
+ * `<dialog>`. A native dialog gives Escape-to-close and makes the page behind it
+ * inert, but it does NOT wrap Tab back to the start on its own, so `handleDialogKeyDown`
+ * adds that wrap-around by hand (the focus trap, FR-045).
+ *
+ * Badges: a link may carry a count (`badge`, shown only when above zero) or a "needs a
+ * look" dot (`attention`). Both also have text for screen readers (`badgeLabel`),
+ * so meaning is never carried by color alone.
  */
 export interface AdminNavLink {
   href: string;
   label: string;
+  /** Count shown next to the label. Hidden when 0 or missing. */
+  badge?: number;
+  /** Spoken description of the badge, e.g. "2 games today". */
+  badgeLabel?: string;
+  /** Shows a "●" (a working sync source is failing or stale). */
+  attention?: boolean;
+}
+
+const VIEW_SITE_LABEL = "View public site";
+
+function LinkBody({ link }: { link: AdminNavLink }) {
+  return (
+    <>
+      {link.label}
+      {link.badge ? (
+        <span className="ml-1.5 rounded-chip bg-white/20 px-1.5 text-xs tabular-nums" aria-hidden="true">
+          {link.badge}
+        </span>
+      ) : null}
+      {link.attention ? (
+        <span className="ml-1.5 text-xs" aria-hidden="true">
+          ●
+        </span>
+      ) : null}
+      {link.badgeLabel && (link.badge || link.attention) ? (
+        <span className="sr-only">, {link.badgeLabel}</span>
+      ) : null}
+    </>
+  );
 }
 
 export function AdminNav({
@@ -50,8 +76,7 @@ export function AdminNav({
     if (e.key !== "Tab" || !dialogRef.current) {
       return;
     }
-    const focusable =
-      dialogRef.current.querySelectorAll<HTMLElement>("button, a[href]");
+    const focusable = dialogRef.current.querySelectorAll<HTMLElement>("button, a[href]");
     if (focusable.length === 0) {
       return;
     }
@@ -68,30 +93,40 @@ export function AdminNav({
 
   const isActive = (href: string) => pathname.startsWith(href);
 
+  // White text on the navy bar is far above 3:1; the current page also gets a white underline.
+  const barButton =
+    "inline-flex min-h-11 items-center rounded-ctl border border-white/60 px-3 text-white transition hover:bg-white/10";
+
   return (
     <>
-      <nav className="font-sans hidden items-center gap-5 text-sm font-semibold lg:flex">
-        {links.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className={`border-b-2 py-1 transition ${
-              isActive(link.href)
-                ? "border-maroon text-white"
-                : "border-transparent text-gray-300 hover:text-maroon-light"
-            }`}
-          >
-            {link.label}
+      <nav aria-label="Admin" className="t-button hidden flex-1 flex-wrap items-center justify-between gap-x-5 gap-y-1 sm:flex">
+        <ul className="flex flex-wrap items-center gap-x-5">
+          {links.map((link) => (
+            <li key={link.href}>
+              <Link
+                href={link.href}
+                aria-current={isActive(link.href) ? "page" : undefined}
+                className={`inline-flex min-h-11 items-center border-b-2 transition ${
+                  isActive(link.href)
+                    ? "border-white text-white"
+                    : "border-transparent text-white/85 hover:text-white"
+                }`}
+              >
+                <LinkBody link={link} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center gap-3">
+          <Link href="/" className="inline-flex min-h-11 items-center text-white/85 underline-offset-4 hover:text-white hover:underline">
+            {VIEW_SITE_LABEL}
           </Link>
-        ))}
-        <form action={logoutAction}>
-          <button
-            type="submit"
-            className="min-h-10 rounded-lg border border-gray-500 px-3 py-1.5 text-gray-300 transition hover:border-gray-300 hover:text-white"
-          >
-            Log out
-          </button>
-        </form>
+          <form action={logoutAction}>
+            <button type="submit" className={barButton}>
+              Log out
+            </button>
+          </form>
+        </div>
       </nav>
 
       <button
@@ -100,7 +135,7 @@ export function AdminNav({
         aria-label="Open menu"
         aria-expanded={open}
         aria-controls="admin-nav-menu"
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-white lg:hidden"
+        className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-white sm:hidden"
       >
         <Menu size={22} />
       </button>
@@ -110,44 +145,42 @@ export function AdminNav({
         ref={dialogRef}
         onClose={() => setOpen(false)}
         onKeyDown={handleDialogKeyDown}
-        className="fixed inset-x-0 top-0 z-50 m-0 mt-0 w-full max-w-none border-b-2 border-maroon bg-navy p-0 pt-[env(safe-area-inset-top)] text-white backdrop:bg-black/40"
+        className="fixed inset-x-0 top-0 z-50 m-0 mt-0 w-full max-w-none border-b-2 border-team bg-navy p-0 pt-[env(safe-area-inset-top)] text-white shadow-xl backdrop:bg-black/40"
       >
         <div className="flex items-center justify-between px-4 py-3">
-          <span className="text-sm font-semibold text-gray-300">
-            Menu
-          </span>
+          <span className="t-button text-white/85">Menu</span>
           <button
             type="button"
             onClick={closeMenu}
             aria-label="Close menu"
-            className="flex h-11 w-11 items-center justify-center rounded-lg text-white"
+            className="flex h-11 w-11 items-center justify-center rounded-ctl text-white"
           >
             <X size={22} />
           </button>
         </div>
-        <nav className="flex flex-col px-2 pb-2 text-sm font-semibold">
+        <nav aria-label="Admin menu" className="t-button flex flex-col px-2 pb-2">
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               onClick={closeMenu}
-              className={`flex min-h-11 items-center rounded-lg px-3 transition ${
-                isActive(link.href)
-                  ? "bg-navy-light text-white"
-                  : "text-gray-300 hover:bg-navy-light hover:text-white"
+              aria-current={isActive(link.href) ? "page" : undefined}
+              className={`flex min-h-11 items-center rounded-ctl px-3 transition ${
+                isActive(link.href) ? "bg-white/15 text-white underline" : "text-white/85 hover:bg-white/10 hover:text-white"
               }`}
             >
-              {link.label}
+              <LinkBody link={link} />
             </Link>
           ))}
-          <form
-            action={logoutAction}
-            className="mt-2 border-t border-white/10 pt-2"
+          <Link
+            href="/"
+            onClick={closeMenu}
+            className="flex min-h-11 items-center rounded-ctl px-3 text-white/85 hover:bg-white/10 hover:text-white"
           >
-            <button
-              type="submit"
-              className="flex min-h-11 w-full items-center rounded-lg border border-gray-500 px-3 text-gray-300 transition hover:border-gray-300 hover:text-white"
-            >
+            {VIEW_SITE_LABEL}
+          </Link>
+          <form action={logoutAction} className="mt-2 border-t border-white/20 pt-2">
+            <button type="submit" className={`${barButton} w-full`}>
               Log out
             </button>
           </form>

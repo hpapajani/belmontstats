@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { btn } from "./page-template";
 
 /**
@@ -33,6 +33,7 @@ export function ConfirmDialog({
   onCancel: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId(); // unique per dialog, so many dialogs on one page never share an id
 
   // Open or close the native dialog whenever the `open` prop changes.
   useEffect(() => {
@@ -45,12 +46,12 @@ export function ConfirmDialog({
   return (
     <dialog
       ref={ref}
-      aria-labelledby="confirm-title"
+      aria-labelledby={titleId}
       onClose={onCancel}
       className="m-auto w-[min(92vw,28rem)] rounded-panel border border-line bg-panel p-0 text-fg shadow-xl backdrop:bg-black/40"
     >
       <div className="space-y-3 p-5">
-        <h2 id="confirm-title" className="t-section">
+        <h2 id={titleId} className="t-section">
           {title}
         </h2>
         {consequence ? <p className="t-body text-muted">{consequence}</p> : null}

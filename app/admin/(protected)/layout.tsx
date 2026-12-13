@@ -4,19 +4,21 @@ import { hasValidAdminSession } from "@/lib/auth/admin-session";
 import { Logo } from "@/components/logo";
 import { AdminNav, type AdminNavLink } from "@/components/admin-nav";
 import { logoutAction } from "@/app/admin/logout/actions";
+import { getAdminAttentionCounts } from "@/lib/db/admin-attention";
 
 /**
- * FR-041: the 4 new admin capabilities resolve to 2 routes (Rosters,
- * Sync), not 4 — added here once their routes exist (US2/US7's T022,
- * US8's T065), not all at once.
+ * Builds the nav links with their badges. A badge shows only when its count is above zero,
+ * so a calm admin sees none. (`AdminNav` hides zero counts.)
  */
-const ADMIN_NAV_LINKS: AdminNavLink[] = [
-  { href: "/admin/games", label: "Games" },
-  { href: "/admin/rosters", label: "Rosters" },
-  { href: "/admin/sync", label: "Sync" },
-  { href: "/admin/traffic", label: "Traffic" },
-  { href: "/admin/backfill-review", label: "Backfill Review" },
-];
+function buildNavLinks(c: Awaited<ReturnType<typeof getAdminAttentionCounts>> | null): AdminNavLink[] {
+  return [
+    { href: "/admin/games", label: "Games", badge: c?.gamesToday, badgeLabel: `${c?.gamesToday} ${c?.gamesToday === 1 ? "game" : "games"} today` },
+    { href: "/admin/rosters", label: "Rosters", badge: c?.teamsWithoutRosters, badgeLabel: `${c?.teamsWithoutRosters} ${c?.teamsWithoutRosters === 1 ? "team needs" : "teams need"} a roster` },
+    { href: "/admin/sync", label: "Sync", attention: (c?.failingSyncs ?? 0) > 0, badgeLabel: "a source needs attention" },
+    { href: "/admin/traffic", label: "Traffic" },
+    { href: "/admin/backfill-review", label: "Match names", badge: c?.namesNeedingReview, badgeLabel: `${c?.namesNeedingReview} ${c?.namesNeedingReview === 1 ? "name needs" : "names need"} review` },
+  ];
+}
 
 /**
  * Wraps every admin route except /admin/login (a sibling outside this
@@ -31,21 +33,24 @@ export default async function ProtectedAdminLayout({
   if (!validSession) {
     redirect("/admin/login");
   }
+  // If the database is briefly unreachable the badges are simply left out; the page itself reports the error.
+  const counts = await getAdminAttentionCounts().catch(() => null);
   return (
     <>
-      <header className="border-b-2 border-maroon bg-navy px-4 py-3 text-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
+      <header className="border-b-2 border-maroon bg-navy px-4 py-2 text-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-1">
           <Link
-            href="/"
-            aria-label="Return to Belmont Stats home"
-            className="min-w-0 shrink transition hover:opacity-90"
+            href="/admin"
+            aria-label="Admin home"
+            className="flex min-h-11 min-w-0 shrink items-center gap-3 transition hover:opacity-90"
           >
             <Logo size={32} />
+            <span className="t-button border-l border-white/40 pl-3">Admin</span>
           </Link>
-          <AdminNav links={ADMIN_NAV_LINKS} logoutAction={logoutAction} />
+          <AdminNav links={buildNavLinks(counts)} logoutAction={logoutAction} />
         </div>
       </header>
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
     </>
   );
 }

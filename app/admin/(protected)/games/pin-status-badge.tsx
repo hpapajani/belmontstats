@@ -1,21 +1,21 @@
+import { formatWhen } from "@/lib/admin/format";
+import type { CodeState } from "./types";
+
 /**
- * FR-005 (003-v3-roadmap/admin-panel-ux): PIN status visible on the games
- * list without opening the edit view. Shows active/revoked only — not the
- * PIN code itself, which is stored as a hash (SEC-002) and only ever
- * shown transiently right after a regenerate/create action, unchanged
- * from the existing pattern.
+ * Crew-code badge with four honest states (plan Q. 15). It always says the state in WORDS
+ * (never color alone), and shows nothing for games that never use a crew code.
+ *   none          -> "No code issued"
+ *   issued        -> "Code issued Today 2:10 PM"
+ *   revoked       -> "Revoked"
+ *   not_applicable-> (nothing)
  */
-export function PinStatusBadge({ status }: { status: "active" | "revoked" }) {
-  if (status === "revoked") {
-    return (
-      <span className="font-display inline-flex items-center rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold tracking-wide text-red-700 uppercase">
-        PIN revoked
-      </span>
-    );
-  }
-  return (
-    <span className="font-display inline-flex items-center rounded-full border border-gray-400 bg-white px-2.5 py-1 text-xs font-semibold tracking-wide text-gray-700 uppercase">
-      PIN active
-    </span>
-  );
+export function PinStatusBadge({ state, issuedAt }: { state: CodeState; issuedAt: string | null }) {
+  if (state === "not_applicable") return null;
+  const text =
+    state === "revoked"
+      ? "Revoked"
+      : state === "issued"
+        ? `Code issued ${formatWhen(issuedAt ? new Date(issuedAt) : null)}`
+        : "No code issued";
+  return <span className="t-label whitespace-nowrap">{text}</span>;
 }

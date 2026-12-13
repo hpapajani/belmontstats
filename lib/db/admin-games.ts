@@ -1,14 +1,22 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, gte, ilike, inArray, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { contributionRecord, game, team } from "@/schema";
+import { contributionRecord, game, season, team } from "@/schema";
 import { generatePin, hashPin } from "@/lib/auth/hash";
 import { decryptPin, encryptPin } from "@/lib/auth/pin-crypto";
 import { formatSportLabel } from "@/lib/game/labels";
+import { normalizeStartTime } from "@/lib/admin/format";
 import {
+  addDaysIso,
+  canEnterStats,
   getEffectiveGameStatus,
+  todayIso,
   type GameStatus,
 } from "@/lib/game/effective-status";
-import type { SportName } from "@/config/school.config";
+import {
+  AUTO_SYNCED_SPORTS,
+  NO_STAT_ENTRY_SPORTS,
+  type SportName,
+} from "@/config/school.config";
 import {
   CodeAlreadyIssuedError,
   DuplicateGameError,
@@ -18,63 +26,243 @@ import {
 import { safeRevalidatePath } from "@/lib/cache/revalidate";
 import { gameAlreadyExists } from "@/lib/scraper/maxpreps-backfill";
 
+/** The four honest crew-code states (plan Q. 15). "not_applicable" = this game never uses a crew code. */
+export type CodeState = "none" | "issued" | "revoked" | "not_applicable";
+
 export interface AdminGameRow {
   gameId: string;
   teamId: string;
+  /** Plain label, e.g. "Boys Soccer". */
   team: string;
+  sport: SportName;
+  opponent: string;
+  date: string;
+  homeAway: "home" | "away";
+  /** Status AFTER the date rules (a past scheduled game reads "awaiting_stats"). */
+  gameStatus: GameStatus;
+  codeState: CodeState;
+  /** When a code was issued (ISO text), or null. */
+  codeIssuedAt: string | null;
+  teamScore: number | null;
+  opponentScore: number | null;
+  startTime: string | null;
+  eventName: string | null;
+}
+
+/** Columns every Games query needs, so each query only has to say WHICH rows. */
+const rowColumns = {
+  gameId: game.id,
+  teamId: game.teamId,
+  opponent: game.opponent,
+  date: game.date,
+  homeAway: game.homeAway,
+  gameStatus: game.gameStatus,
+  pinRevoked: game.pinRevoked,
+  pinIssuedAt: game.pinIssuedAt,
+  teamScore: game.teamScore,
+  opponentScore: game.opponentScore,
+  startTime: game.startTime,
+  eventName: game.eventName,
+  sport: team.sport,
+  gender: team.gender,
+};
+
+/** One row exactly as the database returns it (spelled out so nullable columns stay nullable). */
+interface RawRow {
+  gameId: string;
+  teamId: string;
   opponent: string;
   date: string;
   homeAway: "home" | "away";
   gameStatus: GameStatus;
-  pinStatus: "active" | "revoked";
-  teamScore?: number | null;
-  opponentScore?: number | null;
-  startTime?: string | null;
-  eventName?: string | null;
+  pinRevoked: boolean;
+  pinIssuedAt: Date | null;
+  teamScore: number | null;
+  opponentScore: number | null;
+  startTime: string | null;
+  eventName: string | null;
+  sport: string;
+  gender: "boys" | "girls";
 }
 
-/** T062 (US6): admin games-by-status view (contracts/admin-auth.md `GET /admin/games`). */
-export async function getAdminGamesList(): Promise<AdminGameRow[]> {
-  const rows = await db
-    .select({
-      gameId: game.id,
-      teamId: game.teamId,
-      opponent: game.opponent,
-      date: game.date,
-      homeAway: game.homeAway,
-      gameStatus: game.gameStatus,
-      pinRevoked: game.pinRevoked,
-      teamScore: game.teamScore,
-      opponentScore: game.opponentScore,
-      startTime: game.startTime,
-      eventName: game.eventName,
-      sport: team.sport,
-      gender: team.gender,
-    })
-    .from(game)
-    .innerJoin(team, eq(game.teamId, team.id))
-    .where(isNull(game.deletedAt))
-    .orderBy(game.date);
-
-  return rows.map((r) => ({
+/** Turns a database row into what the screen needs: plain labels, effective status, honest code state. */
+function toAdminRow(r: RawRow): AdminGameRow {
+  const sport = r.sport as SportName;
+  const effective = getEffectiveGameStatus(r.gameStatus, r.date, sport);
+  let codeState: CodeState;
+  if (!canEnterStats(effective, sport) && !(effective === "scheduled")) {
+    codeState = "not_applicable"; // synced or score-only games never use a crew code
+  } else if (AUTO_SYNCED_SPORTS.has(sport) || NO_STAT_ENTRY_SPORTS.has(sport)) {
+    codeState = "not_applicable";
+  } else if (r.pinRevoked) {
+    codeState = "revoked";
+  } else {
+    codeState = r.pinIssuedAt ? "issued" : "none";
+  }
+  return {
     gameId: r.gameId,
     teamId: r.teamId,
-    team: formatSportLabel(r.sport as SportName, r.gender),
+    team: formatSportLabel(sport, r.gender),
+    sport,
     opponent: r.opponent,
     date: r.date,
     homeAway: r.homeAway,
-    gameStatus: getEffectiveGameStatus(
-      r.gameStatus,
-      r.date,
-      r.sport as SportName,
-    ),
-    // 003-v3-roadmap/admin-panel-ux FR-005: visible on the list without opening the edit view.
-    pinStatus: r.pinRevoked ? "revoked" : "active",
+    gameStatus: effective,
+    codeState,
+    codeIssuedAt: r.pinIssuedAt?.toISOString() ?? null,
     teamScore: r.teamScore,
     opponentScore: r.opponentScore,
     startTime: r.startTime,
     eventName: r.eventName,
-  }));
+  };
+}
+
+/** Every live game, oldest first. Kept for tests and small tools; the Games page uses the queries below. */
+export async function getAdminGamesList(): Promise<AdminGameRow[]> {
+  const rows = await db
+    .select(rowColumns)
+    .from(game)
+    .innerJoin(team, eq(game.teamId, team.id))
+    .where(isNull(game.deletedAt))
+    .orderBy(game.date);
+  return rows.map(toAdminRow);
+}
+
+/** How many days each side of today the Needs attention / Upcoming groups look. */
+export const ATTENTION_WINDOW_DAYS = 14;
+export const ARCHIVE_PAGE_SIZE = 50;
+
+/** "Needs attention" = a played game with no stats in, or a score-only game with no score. */
+export function needsAttention(row: AdminGameRow): boolean {
+  if (row.gameStatus === "awaiting_stats") return true;
+  return row.gameStatus === "final_score_only" && (row.teamScore === null || row.opponentScore === null);
+}
+
+export interface GamesOverview {
+  today: string;
+  todayGames: AdminGameRow[];
+  needsAttention: AdminGameRow[];
+  upcoming: AdminGameRow[];
+  /** The next game after today, used by the "No games today. Next: ..." line. Null if there is none. */
+  nextGame: AdminGameRow | null;
+}
+
+/**
+ * The time-first Games view (plan Q. 5). `now` is a parameter so tests can pretend it is
+ * any moment; "today" is always the SCHOOL's calendar day, not UTC.
+ */
+export async function getGamesOverview(now: Date = new Date()): Promise<GamesOverview> {
+  const today = todayIso(now);
+  const from = addDaysIso(today, -ATTENTION_WINDOW_DAYS);
+  const to = addDaysIso(today, ATTENTION_WINDOW_DAYS);
+
+  const rows = await db
+    .select(rowColumns)
+    .from(game)
+    .innerJoin(team, eq(game.teamId, team.id))
+    .where(and(isNull(game.deletedAt), gte(game.date, from), lte(game.date, to)))
+    .orderBy(game.date, game.startTime);
+  const all = rows.map(toAdminRow);
+
+  const todayGames = all.filter((g) => g.date === today);
+  const attention = all.filter((g) => g.date < today && needsAttention(g)).reverse(); // newest first
+  const upcoming = all.filter((g) => g.date > today);
+
+  let nextGame: AdminGameRow | null = null;
+  if (todayGames.length === 0) {
+    nextGame = upcoming[0] ?? null;
+    if (!nextGame) {
+      const [later] = await db
+        .select(rowColumns)
+        .from(game)
+        .innerJoin(team, eq(game.teamId, team.id))
+        .where(and(isNull(game.deletedAt), gt(game.date, to)))
+        .orderBy(game.date)
+        .limit(1);
+      nextGame = later ? toAdminRow(later) : null;
+    }
+  }
+  return { today, todayGames, needsAttention: attention, upcoming, nextGame };
+}
+
+export interface ArchiveFilters {
+  /** Matches the opponent, event name or team name. */
+  search?: string;
+  teamId?: string;
+  seasonId?: string;
+  /** An effective status (the plain-language filter, e.g. "awaiting_stats"). */
+  status?: GameStatus;
+  /** 1-based page number. */
+  page?: number;
+}
+
+export interface ArchivePage {
+  rows: AdminGameRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** SQL for "this effective status", mirroring getEffectiveGameStatus's rules (which run in code, not SQL). */
+function statusCondition(status: GameStatus, today: string): SQL | undefined {
+  const auto = [...AUTO_SYNCED_SPORTS];
+  const noEntry = [...NO_STAT_ENTRY_SPORTS];
+  const pastScheduled = and(eq(game.gameStatus, "scheduled"), lte(game.date, today));
+  const sportIn = (list: SportName[]) => (list.length ? inArray(team.sport, list) : sql`false`);
+  const sportNotIn = (list: SportName[]) => (list.length ? notInArray(team.sport, list) : sql`true`);
+  switch (status) {
+    case "scheduled":
+      return and(eq(game.gameStatus, "scheduled"), gt(game.date, today));
+    case "awaiting_stats":
+      return and(pastScheduled, sportNotIn(auto), sportNotIn(noEntry));
+    case "no_data_available":
+      return or(eq(game.gameStatus, "no_data_available"), and(pastScheduled, sportIn(auto)));
+    case "final_score_only":
+      return or(eq(game.gameStatus, "final_score_only"), and(pastScheduled, sportIn(noEntry), sportNotIn(auto)));
+    default:
+      return eq(game.gameStatus, status);
+  }
+}
+
+/** The searchable, filterable, paged "All games" table (50 per page, newest first). */
+export async function getGamesArchive(filters: ArchiveFilters = {}, now: Date = new Date()): Promise<ArchivePage> {
+  const today = todayIso(now);
+  const page = Math.max(1, Math.floor(filters.page ?? 1));
+  const conditions: (SQL | undefined)[] = [isNull(game.deletedAt)];
+
+  const term = filters.search?.trim();
+  if (term) {
+    // Team names are labels built in code ("Boys Soccer"), so find the teams whose label matches
+    // and OR them with a plain-text match on opponent and event name.
+    const teams = await db.select({ id: team.id, sport: team.sport, gender: team.gender }).from(team);
+    const matching = teams
+      .filter((t) => formatSportLabel(t.sport as SportName, t.gender).toLowerCase().includes(term.toLowerCase()))
+      .map((t) => t.id);
+    const like = `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
+    conditions.push(
+      or(ilike(game.opponent, like), ilike(game.eventName, like), matching.length ? inArray(game.teamId, matching) : undefined),
+    );
+  }
+  if (filters.teamId) conditions.push(eq(game.teamId, filters.teamId));
+  if (filters.seasonId) conditions.push(eq(team.seasonId, filters.seasonId));
+  if (filters.status) conditions.push(statusCondition(filters.status, today));
+
+  const where = and(...conditions);
+  const [countRow] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(game)
+    .innerJoin(team, eq(game.teamId, team.id))
+    .where(where);
+  const rows = await db
+    .select(rowColumns)
+    .from(game)
+    .innerJoin(team, eq(game.teamId, team.id))
+    .where(where)
+    .orderBy(desc(game.date), desc(game.startTime))
+    .limit(ARCHIVE_PAGE_SIZE)
+    .offset((page - 1) * ARCHIVE_PAGE_SIZE);
+
+  return { rows: rows.map(toAdminRow), total: countRow?.n ?? 0, page, pageSize: ARCHIVE_PAGE_SIZE };
 }
 
 export interface EditGameInput {
@@ -117,7 +305,7 @@ export async function editGame(input: EditGameInput): Promise<void> {
     if (input.teamScore !== undefined) updates.teamScore = input.teamScore;
     if (input.opponentScore !== undefined) updates.opponentScore = input.opponentScore;
     if (input.startTime !== undefined) {
-      updates.startTime = input.startTime ? input.startTime.trim() : null;
+      updates.startTime = normalizeStartTime(input.startTime); // one stored format: 24-hour HH:MM
     }
     if (input.eventName !== undefined) {
       updates.eventName = input.eventName ? input.eventName.trim() : null;
@@ -378,7 +566,7 @@ export async function createGame(
         opponent: opponentName,
         date: input.date,
         homeAway: input.homeAway,
-        startTime: input.startTime ? input.startTime.trim() : null,
+        startTime: normalizeStartTime(input.startTime), // one stored format: 24-hour HH:MM
         eventName: input.eventName ? input.eventName.trim() : null,
         teamScore: input.teamScore ?? null,
         opponentScore: input.opponentScore ?? null,
@@ -401,4 +589,36 @@ export async function createGame(
   });
   safeRevalidatePath("/admin/games");
   return result;
+}
+
+export interface ArchiveFilterOptions {
+  teams: { teamId: string; label: string; seasonId: string; seasonLabel: string }[];
+  seasons: { seasonId: string; label: string }[];
+}
+
+/** Choices for the Team and Season dropdowns (every team and season, including past ones). */
+export async function getArchiveFilterOptions(): Promise<ArchiveFilterOptions> {
+  const rows = await db
+    .select({
+      teamId: team.id,
+      sport: team.sport,
+      gender: team.gender,
+      seasonId: season.id,
+      seasonLabel: season.label,
+      seasonStart: season.startDate,
+    })
+    .from(team)
+    .innerJoin(season, eq(team.seasonId, season.id))
+    .orderBy(desc(season.startDate), team.sport, team.gender);
+  const seasons = new Map<string, string>();
+  for (const r of rows) seasons.set(r.seasonId, r.seasonLabel);
+  return {
+    teams: rows.map((r) => ({
+      teamId: r.teamId,
+      label: formatSportLabel(r.sport as SportName, r.gender),
+      seasonId: r.seasonId,
+      seasonLabel: r.seasonLabel,
+    })),
+    seasons: [...seasons].map(([seasonId, label]) => ({ seasonId, label })),
+  };
 }

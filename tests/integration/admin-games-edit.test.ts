@@ -93,7 +93,7 @@ describe("PATCH /api/admin/games/[gameId]", () => {
 
     const [row] = await db.select().from(game).where(eq(game.id, gameId));
     expect(row?.eventName).toBe("Middlesex League Championship");
-    expect(row?.startTime).toBe("10:00 AM");
+    expect(row?.startTime).toBe("10:00"); // stored as 24-hour HH:MM
     expect(row?.teamScore).toBe(78);
     expect(row?.opponentScore).toBe(62);
   });
