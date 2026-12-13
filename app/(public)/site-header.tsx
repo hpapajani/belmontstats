@@ -25,7 +25,7 @@ export function SiteHeader() {
           <ThemeToggle />
         </div>
         <HeaderSearch />
-        <div className="col-span-2 min-[820px]:order-3 min-[820px]:col-span-1">
+        <div className="max-[819px]:contents min-[820px]:order-3 min-[820px]:col-span-1">
           <HeaderNav />
         </div>
       </div>

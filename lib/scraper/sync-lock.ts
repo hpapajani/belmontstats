@@ -1,8 +1,11 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { syncStatus } from "@/schema";
 import { SyncInProgressError } from "@/lib/errors";
 import type { SyncSource } from "./types";
+
+/** How long a lock may be held before we assume the sync that took it died. */
+export const LOCK_EXPIRY_MS = 15 * 60 * 1000;
 
 /**
  * Atomic sync-lock (research.md #1, FR-046): a single conditional
@@ -12,10 +15,18 @@ import type { SyncSource } from "./types";
  * returned means another sync is already in progress.
  */
 export async function acquireLock(source: SyncSource): Promise<void> {
+  // A lock older than LOCK_EXPIRY_MS is treated as abandoned (e.g. Vercel killed
+  // the sync partway through, so releaseLock never ran) and may be taken over.
+  const expiredBefore = new Date(Date.now() - LOCK_EXPIRY_MS);
   const rows = await db
     .update(syncStatus)
     .set({ lockedAt: new Date(), lastAttemptAt: new Date() })
-    .where(and(eq(syncStatus.source, source), isNull(syncStatus.lockedAt)))
+    .where(
+      and(
+        eq(syncStatus.source, source),
+        or(isNull(syncStatus.lockedAt), lt(syncStatus.lockedAt, expiredBefore)),
+      ),
+    )
     .returning({ source: syncStatus.source });
   if (rows.length === 0) {
     throw new SyncInProgressError();

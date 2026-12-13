@@ -6,8 +6,8 @@ export default function SearchLoading() {
       aria-label="Loading search"
       className="mx-auto grid max-w-[760px] gap-3"
     >
-      <div className="h-[170px] rounded-[var(--r-panel)] bg-[var(--panel)]" />
-      <div className="h-24 rounded-[var(--r-panel)] bg-[var(--panel)]" />
+      <div className="shimmer h-[170px] rounded-panel" />
+      <div className="shimmer h-24 rounded-panel" />
     </main>
   );
 }

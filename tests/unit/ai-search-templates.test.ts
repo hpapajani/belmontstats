@@ -252,7 +252,8 @@ describe("judgment number check", () => {
 
   it("validates the model's JSON, including the number check", () => {
     const ok = JSON.stringify({ verdict: "Ryo is the stronger scorer.", evidence: ["Ryo scores 0.88 goals per game.", "Jack ranks 3 of 12."], caveat: "" });
-    expect(validateJudgment(ok, table)?.verdict).toBe("Ryo is the stronger scorer.");
+    // T1.21: the safety net adds "In stats tracked: " when the model leaves it out.
+    expect(validateJudgment(ok, table)?.verdict).toBe("In stats tracked: Ryo is the stronger scorer.");
     const bad = JSON.stringify({ verdict: "Ryo is better.", evidence: ["He has 21 goals."], caveat: "" });
     expect(validateJudgment(bad, table)).toBeNull();
     expect(validateJudgment("not json", table)).toBeNull();

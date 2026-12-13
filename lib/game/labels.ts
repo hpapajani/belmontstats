@@ -4,6 +4,7 @@ import {
   type SportName,
 } from "@/config/school.config";
 import type { GameStatus } from "./effective-status";
+import { formatFeetInches } from "./marks";
 
 const SPORT_LABELS: Record<SportName, string> = {
   soccer: "Soccer",
@@ -16,7 +17,6 @@ const SPORT_LABELS: Record<SportName, string> = {
   cross_country: "Cross Country",
   track: "Indoor Track",
   outdoor_track: "Outdoor Track",
-  swimming: "Swim & Dive",
   tennis: "Tennis",
   rugby: "Rugby",
   basketball: "Basketball",
@@ -75,6 +75,7 @@ const SECONDS_PER_HOUR = 3600;
  * FR-010 (003-v3-roadmap/design-overhaul): time-type results (XC/track)
  * are stored as raw seconds with no formatter anywhere in the codebase
  * today — renders as mm:ss.cc, extending to h:mm:ss.cc only if needed.
+ * Times under a minute drop the leading "0:" (a sprint reads "11.02", not "0:11.02").
  */
 export function formatDuration(totalSeconds: number): string {
   const hours = Math.floor(totalSeconds / SECONDS_PER_HOUR);
@@ -86,24 +87,24 @@ export function formatDuration(totalSeconds: number): string {
   if (hours > 0) {
     return `${hours}:${String(minutes).padStart(2, "0")}:${secondsStr}`;
   }
+  if (minutes === 0) {
+    return seconds.toFixed(2); // under a minute: seconds only
+  }
   return `${minutes}:${secondsStr}`;
 }
 
 /**
- * Formats track & field distance marks rounded to 2 decimal places.
- * Input is decimal feet (or generic distance numeric).
+ * Formats track & field distance marks as feet and inches, e.g. 21'6.75".
+ * Input is decimal feet (how the database stores it).
  */
 export function formatDistance(feet: number): string {
-  if (typeof feet !== "number" || isNaN(feet)) {
-    return "0.00";
-  }
-  return feet.toFixed(2);
+  return formatFeetInches(feet);
 }
 
 /**
  * Formats a track & field stat value based on result type:
  * - "time": formatted as mm:ss.cc (or h:mm:ss.cc) via formatDuration
- * - "distance" or undefined: formatted to 2 decimal places via formatDistance
+ * - "distance" or undefined: formatted as feet'inches" via formatDistance
  */
 export function formatStatValue(
   value: number,

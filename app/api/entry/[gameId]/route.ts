@@ -5,6 +5,10 @@ import { getClientIpFromHeaders } from "@/lib/http/client-ip";
 import { toErrorResponse } from "@/lib/errors";
 import { invalidateSummaryCache } from "@/lib/ai-search/cache";
 
+/** Same limits as the live-tracking events route: stops oversized or silly requests early. */
+const MAX_BODY_BYTES = 64 * 1024;
+const MAX_NAME_LENGTH = 60;
+
 interface EntryRequestBody {
   pin: string;
   contributorName: string;
@@ -20,6 +24,7 @@ function parseBody(body: unknown): EntryRequestBody | null {
     typeof pin !== "string" ||
     typeof contributorName !== "string" ||
     contributorName.trim().length === 0 ||
+    contributorName.length > MAX_NAME_LENGTH ||
     !Array.isArray(stats)
   ) {
     return null;
@@ -33,7 +38,21 @@ export async function POST(
   { params }: { params: Promise<{ gameId: string }> },
 ): Promise<NextResponse> {
   const { gameId } = await params;
-  const body = parseBody(await request.json().catch(() => null));
+  // Read the raw text first so we can reject a huge body before parsing it.
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) {
+    return NextResponse.json(
+      { error: "BadRequest", message: "Request is too large" },
+      { status: 413 },
+    );
+  }
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
+  const body = parseBody(parsed);
   if (!body) {
     return NextResponse.json(
       { error: "BadRequest", message: "Malformed request body" },
@@ -42,7 +61,7 @@ export async function POST(
   }
 
   try {
-    await assertValidPin(gameId, body.pin);
+    await assertValidPin(gameId, body.pin, getClientIpFromHeaders(request.headers));
     const result = await submitBoxScore({
       gameId,
       contributorName: body.contributorName,

@@ -4,12 +4,11 @@ import { athlete, game, rosterEntry, team } from "@/schema";
 import { gameStatCrossCountry } from "@/schema/stats/cross-country";
 import { gameStatDiamond } from "@/schema/stats/diamond";
 import { gameStatInvasion } from "@/schema/stats/invasion";
-import { gameStatSwimming } from "@/schema/stats/swimming";
 import { gameStatTennis } from "@/schema/stats/tennis";
 import { gameStatTrackField } from "@/schema/stats/track-field";
 import { gameStatVolleyball } from "@/schema/stats/volleyball";
 import { gameStatRugby } from "@/schema/stats/rugby";
-import { gameStatDiving } from "@/schema/stats/diving";
+import { gameStatBasketball } from "@/schema/stats/basketball";
 import {
   getEffectiveGameStatus,
   type GameStatus,
@@ -20,6 +19,7 @@ import {
   type SportName,
   type StatShape,
 } from "@/config/school.config";
+import { findPrs, formatEventName } from "@/lib/game/marks";
 
 export interface SeasonLogEntry {
   gameId: string;
@@ -29,6 +29,8 @@ export interface SeasonLogEntry {
   resultType?: "time" | "distance";
   resultValue?: number;
   place: number | null;
+  /** True when this mark beat all of the athlete's earlier marks in the event (shown gold). */
+  isPr?: boolean;
 }
 
 export type SportSummary =
@@ -118,6 +120,15 @@ const DIAMOND_FIELDS = [
   "strikeouts",
 ] as const;
 const RUGBY_FIELDS = ["tries", "conversions", "penaltyGoals"] as const;
+const BASKETBALL_FIELDS = [
+  "points",
+  "rebounds",
+  "assists",
+  "steals",
+  "blocks",
+  "turnovers",
+  "fouls",
+] as const;
 
 async function selectInvasionRows(teamId: string, athleteId: string) {
   return db
@@ -218,7 +229,7 @@ async function selectCrossCountryLog(
         isNull(game.deletedAt),
       ),
     );
-  // Always a time — same reasoning as selectSwimmingLog above.
+  // Always a time: the column itself carries no resultType, so it is filled in here.
   return rows.map((r) => ({ ...r, resultType: "time" as const }));
 }
 
@@ -226,6 +237,20 @@ async function selectTrackFieldLog(
   teamId: string,
   athleteId: string,
 ): Promise<SeasonLogEntry[]> {
+  const entries = await selectTrackFieldRows(teamId, athleteId);
+  // Flag PRs: compare each mark with this athlete's earlier marks in the same event.
+  const prs = findPrs(
+    entries.map((e) => ({
+      key: formatEventName(e.eventName ?? ""),
+      date: String(e.date),
+      value: e.resultValue ?? 0,
+      resultType: e.resultType ?? "time",
+    })),
+  );
+  return entries.map((e, i) => ({ ...e, isPr: prs.has(i) }));
+}
+
+async function selectTrackFieldRows(teamId: string, athleteId: string) {
   return db
     .select({
       gameId: game.id,
@@ -247,53 +272,23 @@ async function selectTrackFieldLog(
     );
 }
 
-async function selectSwimmingLog(
-  teamId: string,
-  athleteId: string,
-): Promise<SeasonLogEntry[]> {
-  const rows = await db
-    .select({
-      gameId: game.id,
-      opponent: game.opponent,
-      date: game.date,
-      eventName: gameStatSwimming.eventName,
-      resultValue: gameStatSwimming.timeSeconds,
-      place: gameStatSwimming.place,
-    })
-    .from(gameStatSwimming)
-    .innerJoin(game, eq(gameStatSwimming.gameId, game.id))
-    .where(
-      and(
-        eq(game.teamId, teamId),
-        eq(gameStatSwimming.athleteId, athleteId),
-        isNull(game.deletedAt),
-      ),
-    );
-  // Always a time (unlike track, which mixes time/distance events) —
-  // synthesized since the column itself carries no resultType
-  // (003-v3-roadmap/design-overhaul FR-010).
-  return rows.map((r) => ({ ...r, resultType: "time" as const }));
-}
-
-async function selectDivingLog(
-  teamId: string,
-  athleteId: string,
-): Promise<SeasonLogEntry[]> {
+async function selectBasketballRows(teamId: string, athleteId: string) {
   return db
     .select({
-      gameId: game.id,
-      opponent: game.opponent,
-      date: game.date,
-      eventName: gameStatDiving.eventName,
-      resultValue: gameStatDiving.judgedScore,
-      place: gameStatDiving.place,
+      points: gameStatBasketball.points,
+      rebounds: gameStatBasketball.rebounds,
+      assists: gameStatBasketball.assists,
+      steals: gameStatBasketball.steals,
+      blocks: gameStatBasketball.blocks,
+      turnovers: gameStatBasketball.turnovers,
+      fouls: gameStatBasketball.fouls,
     })
-    .from(gameStatDiving)
-    .innerJoin(game, eq(gameStatDiving.gameId, game.id))
+    .from(gameStatBasketball)
+    .innerJoin(game, eq(gameStatBasketball.gameId, game.id))
     .where(
       and(
         eq(game.teamId, teamId),
-        eq(gameStatDiving.athleteId, athleteId),
+        eq(gameStatBasketball.athleteId, athleteId),
         isNull(game.deletedAt),
       ),
     );
@@ -355,6 +350,16 @@ async function summarizeShapeForAthlete(
         gamesRecorded: rows.length,
       };
     }
+    case "basketball": {
+      const rows = await selectBasketballRows(teamId, athleteId);
+      return {
+        summary: {
+          kind: "totals",
+          totals: sumFlatRows(rows, BASKETBALL_FIELDS),
+        },
+        gamesRecorded: rows.length,
+      };
+    }
     case "crossCountry": {
       const entries = await selectCrossCountryLog(teamId, athleteId);
       return {
@@ -364,13 +369,6 @@ async function summarizeShapeForAthlete(
     }
     case "trackAndField": {
       const entries = await selectTrackFieldLog(teamId, athleteId);
-      return {
-        summary: { kind: "log", entries },
-        gamesRecorded: new Set(entries.map((e) => e.gameId)).size,
-      };
-    }
-    case "swimming": {
-      const entries = await selectSwimmingLog(teamId, athleteId);
       return {
         summary: { kind: "log", entries },
         gamesRecorded: new Set(entries.map((e) => e.gameId)).size,
@@ -389,13 +387,6 @@ async function summarizeShapeForAthlete(
         gamesRecorded: rows.length,
       };
     }
-    case "diving": {
-      const entries = await selectDivingLog(teamId, athleteId);
-      return {
-        summary: { kind: "log", entries },
-        gamesRecorded: new Set(entries.map((e) => e.gameId)).size,
-      };
-    }
   }
 }
 
@@ -409,7 +400,9 @@ export async function getAthleteSeasonRollup(
     .where(eq(athlete.id, athleteId))
     .limit(1);
   const athleteRow = athleteRows[0];
-  if (!athleteRow) {
+  // A hidden athlete (legal audit T1.5) behaves as if they do not exist: the
+  // profile pages 404 and the AI search tools find nothing.
+  if (!athleteRow || athleteRow.isHidden) {
     return null;
   }
 

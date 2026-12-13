@@ -5,7 +5,7 @@ export type FieldDescriptor =
   | { kind: "select"; name: string; label: string; options: readonly string[] }
   | { kind: "text"; name: string; label: string };
 
-/** Shapes with a fixed, flat set of per-athlete fields — trackAndField/swimming use a repeating events UI instead (event-fields.tsx). */
+/** Shapes with a fixed, flat set of per-athlete fields — trackAndField uses a repeating events UI instead (event-fields.tsx). */
 export const FLAT_SHAPE_FIELDS: Partial<Record<StatShape, FieldDescriptor[]>> =
   {
     invasion: [
@@ -28,6 +28,15 @@ export const FLAT_SHAPE_FIELDS: Partial<Record<StatShape, FieldDescriptor[]>> =
       { kind: "number", name: "rbis", label: "RBIs" },
       { kind: "number", name: "walks", label: "Walks" },
       { kind: "number", name: "strikeouts", label: "Strikeouts" },
+    ],
+    basketball: [
+      { kind: "number", name: "points", label: "Points" },
+      { kind: "number", name: "rebounds", label: "Rebounds" },
+      { kind: "number", name: "assists", label: "Assists" },
+      { kind: "number", name: "steals", label: "Steals" },
+      { kind: "number", name: "blocks", label: "Blocks" },
+      { kind: "number", name: "turnovers", label: "Turnovers" },
+      { kind: "number", name: "fouls", label: "Fouls" },
     ],
     rugby: [
       { kind: "number", name: "tries", label: "Tries" },

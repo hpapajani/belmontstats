@@ -185,7 +185,7 @@ export function TrafficClient({
                 <div className="mt-2 flex items-center gap-3">
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
                     <div
-                      className={`h-full rounded-full transition-all duration-500 ${
+                      className={`h-full rounded-full transition-[width] duration-300 ${
                         game.metThreshold ? "bg-green-600" : "bg-amber-500"
                       }`}
                       style={{ width: `${game.progressPct}%` }}

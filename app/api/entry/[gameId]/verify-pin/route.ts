@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { assertValidPin } from "@/lib/auth/pin";
+import { getClientIpFromHeaders } from "@/lib/http/client-ip";
 import { toErrorResponse } from "@/lib/errors";
 
 /**
@@ -24,7 +25,7 @@ export async function POST(
   }
 
   try {
-    await assertValidPin(gameId, pin);
+    await assertValidPin(gameId, pin, getClientIpFromHeaders(request.headers));
     return NextResponse.json({ valid: true });
   } catch (error) {
     const { status, body: errorBody } = toErrorResponse(error);

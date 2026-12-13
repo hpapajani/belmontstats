@@ -85,24 +85,6 @@ describe("buildStatRows", () => {
     ).toThrow(StatValidationError);
   });
 
-  it("diving: builds one row per event with a judged score, not a time", () => {
-    const { rows } = buildStatRows("diving", GAME_ID, [
-      {
-        athleteId: ATHLETE_ID,
-        statFields: {
-          events: [
-            { eventName: "1m Springboard", judgedScore: 245.3, place: 2 },
-          ],
-        },
-      },
-    ]);
-    expect(rows[0]).toMatchObject({
-      eventName: "1m Springboard",
-      judgedScore: 245.3,
-      place: 2,
-    });
-  });
-
   it("trackAndField: builds one row per event and requires a non-empty events array", () => {
     const { rows } = buildStatRows("trackAndField", GAME_ID, [
       {
@@ -148,10 +130,10 @@ describe("buildStatRows", () => {
   });
 
   // T008 (IRON RULE, docs/v2/v2-eng-review.md): every remaining shape
-  // (invasion, volleyball, diamond, crossCountry, tennis, trackAndField,
-  // swimming) still resolves correctly after wrestling/golf/
+  // (invasion, volleyball, diamond, crossCountry, tennis, trackAndField)
+  // still resolves correctly after wrestling/golf/
   // track_and_field's removal — invasion/tennis/trackAndField/crossCountry
-  // are already exercised above; volleyball/diamond/swimming below.
+  // are already exercised above; volleyball/diamond below.
   describe("T008 regression: unaffected shapes still resolve", () => {
     it("volleyball", () => {
       const { rows } = buildStatRows("volleyball", GAME_ID, [
@@ -175,21 +157,6 @@ describe("buildStatRows", () => {
         { athleteId: ATHLETE_ID, statFields: { atBats: 4, hits: 2, runs: 1 } },
       ]);
       expect(rows[0]).toMatchObject({ atBats: 4, hits: 2, runs: 1 });
-    });
-
-    it("swimming", () => {
-      const { rows } = buildStatRows("swimming", GAME_ID, [
-        {
-          athleteId: ATHLETE_ID,
-          statFields: {
-            events: [{ eventName: "100m Freestyle", timeSeconds: 58.2 }],
-          },
-        },
-      ]);
-      expect(rows[0]).toMatchObject({
-        eventName: "100m Freestyle",
-        timeSeconds: 58.2,
-      });
     });
   });
 });

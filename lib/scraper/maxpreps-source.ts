@@ -1,8 +1,10 @@
 import { schoolConfig } from "@/config/school.config";
+import { politeFetch } from "./polite-fetch";
 import type { ExternalGame, ExternalScheduleSource } from "./types";
 
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+// Requests go through `politeFetch` (lib/scraper/polite-fetch.ts): it sends an
+// honest "BelmontStatsBot" User-Agent (legal audit T1.9, finding F7; this file
+// used to pose as Chrome) and checks MaxPreps' robots.txt first (T1.10).
 
 const MONTH_NUMBER: Record<string, number> = {
   january: 1,
@@ -49,9 +51,7 @@ const MONTH_NUMBER: Record<string, number> = {
 export const maxPrepsSource: ExternalScheduleSource = {
   async fetchSchedule({ teamSourceUrl }) {
     const scheduleUrl = toScheduleUrl(teamSourceUrl);
-    const response = await fetch(scheduleUrl, {
-      headers: { "User-Agent": USER_AGENT },
-    });
+    const response = await politeFetch(scheduleUrl);
     if (!response.ok) {
       throw new Error(
         `MaxPreps request failed: ${response.status} ${response.statusText}`,

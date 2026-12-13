@@ -1,7 +1,7 @@
 import { normalize } from "./name-index";
 
 /**
- * Track, field, swim and dive events: matching a question's wording ("55m
+ * Track and field events: matching a question's wording ("55m
  * dash", "55 meter", "shot put") to the real event names stored with results,
  * and turning "last year" into a school-year window. Pure, so it is unit tested.
  */

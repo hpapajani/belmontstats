@@ -57,6 +57,11 @@ export const game = pgTable("game", {
   pinHash: text("pin_hash").notNull(),
   pinRevoked: boolean("pin_revoked").notNull().default(false),
   /**
+   * Live tracking: when the crew last pressed Finish (publish). Null = never published live.
+   * Any game_event received AFTER this time is a "late tap" (the review screen shows "N new taps since Finish").
+   */
+  finishedAt: timestamp("finished_at", { withTimezone: true }),
+  /**
    * Soft-delete (admin-panel-ux delete-game feature): a real DELETE is
    * blocked by ON DELETE NO ACTION from contribution_record, the
    * game_stat_ tables, and game_pending_result once any of those exist for

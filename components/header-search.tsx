@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { KIND_LABEL, useAutocomplete } from "@/components/use-autocomplete";
 import { SuggestionIcon } from "@/components/suggestion-icon";
 
@@ -22,6 +22,7 @@ export function HeaderSearch() {
   const [query, setQuery] = useState("");
   const { matches, lookup, clear } = useAutocomplete();
   const root = useRef<HTMLFormElement>(null);
+  const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     function onPointerDown(e: PointerEvent) {
@@ -52,9 +53,11 @@ export function HeaderSearch() {
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = query.trim().slice(0, 200);
-    if (!trimmed) return;
+    if (!trimmed || pending) return;
     clear();
-    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    startTransition(() => {
+      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    });
   }
 
   const open = matches.length > 0;
@@ -64,6 +67,7 @@ export function HeaderSearch() {
       ref={root}
       role="search"
       onSubmit={onSubmit}
+      aria-busy={pending}
       className="search-orbit relative col-span-2 w-full min-[820px]:order-2 min-[820px]:col-span-1 min-[820px]:min-w-0"
       onKeyDown={(e) => {
         if (e.key === "Escape") clear();
@@ -87,15 +91,16 @@ export function HeaderSearch() {
           lookup(e.target.value);
         }}
         placeholder="Ask about any team, game or player"
-        className="h-11 w-full rounded-search border border-transparent bg-raise pr-14 pl-5 text-base text-fg shadow-[0_0_14px_rgba(40,85,155,0.45)] outline-none transition-shadow duration-500 placeholder:text-muted hover:shadow-[0_0_28px_rgba(40,85,155,0.65)] focus:border-[#28559b] focus:ring-2 focus:ring-[#28559b] focus:shadow-[0_0_20px_rgba(40,85,155,0.7)]"
+        className="h-11 w-full rounded-search border border-transparent bg-raise pr-14 pl-5 text-base text-fg shadow-[0_0_14px_rgba(40,85,155,0.45)] outline-none transition-shadow duration-500 ease-in-out placeholder:text-muted hover:shadow-[0_0_28px_rgba(40,85,155,0.65)] focus:border-[#28559b] focus:ring-2 focus:ring-[#28559b] focus:shadow-[0_0_20px_rgba(40,85,155,0.7)]"
       />
       <button
         type="submit"
         aria-label="Search"
         className="absolute top-1 right-1 grid h-9 w-9 place-items-center rounded-full bg-[#d0e1f4] text-[#28559b] transition-colors hover:bg-[#bcd3ee]"
       >
-        <Search size={18} />
+        {pending ? <Loader2 size={18} className="animate-spin" /> : <Search size={18} />}
       </button>
+      {pending && <span className="progress-line" aria-hidden="true" />}
       <ul
         id={listId}
         role="listbox"

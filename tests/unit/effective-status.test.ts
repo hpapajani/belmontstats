@@ -21,7 +21,7 @@ describe("getEffectiveGameStatus", () => {
   });
 
   it("computes no_data_available for a past-date scheduled game on an auto-synced sport", () => {
-    expect(getEffectiveGameStatus("scheduled", PAST_DATE, "swimming")).toBe(
+    expect(getEffectiveGameStatus("scheduled", PAST_DATE, "cross_country")).toBe(
       "no_data_available",
     );
     expect(getEffectiveGameStatus("scheduled", PAST_DATE, "cross_country")).toBe(
@@ -47,7 +47,7 @@ describe("getEffectiveGameStatus", () => {
     expect(
       getEffectiveGameStatus("final_score_only", PAST_DATE, "soccer"),
     ).toBe("final_score_only");
-    expect(getEffectiveGameStatus("stats_synced", PAST_DATE, "swimming")).toBe(
+    expect(getEffectiveGameStatus("stats_synced", PAST_DATE, "cross_country")).toBe(
       "stats_synced",
     );
   });
@@ -79,7 +79,7 @@ describe("canEnterStats", () => {
   // human's initial from-scratch entry — only the post-sync correction
   // path (stats_synced) is ever enterable.
   it("only allows entry for stats_synced on the 4 auto-synced sports", () => {
-    for (const sport of ["swimming", "cross_country", "track", "outdoor_track"] as const) {
+    for (const sport of ["cross_country", "track", "outdoor_track"] as const) {
       expect(canEnterStats("scheduled", sport)).toBe(false);
       expect(canEnterStats("awaiting_stats", sport)).toBe(false);
       expect(canEnterStats("no_data_available", sport)).toBe(false);

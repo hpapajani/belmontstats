@@ -64,14 +64,12 @@ const ASSIGNMENTS: TeamAssignment[] = [
   { sport: "soccer", gender: "boys", seasonType: "fall" },
   { sport: "soccer", gender: "girls", seasonType: "fall" },
   { sport: "volleyball", gender: "girls", seasonType: "fall" },
-  { sport: "swimming", gender: "girls", seasonType: "fall" },
   { sport: "field_hockey", gender: "girls", seasonType: "fall" },
   // Winter
   { sport: "ice_hockey", gender: "boys", seasonType: "winter" },
   { sport: "ice_hockey", gender: "girls", seasonType: "winter" },
   { sport: "track", gender: "boys", seasonType: "winter" },
   { sport: "track", gender: "girls", seasonType: "winter" },
-  { sport: "swimming", gender: "boys", seasonType: "winter" },
   { sport: "basketball", gender: "boys", seasonType: "winter" },
   { sport: "basketball", gender: "girls", seasonType: "winter" },
   // Spring
@@ -135,11 +133,11 @@ async function seedTeam(assignment: TeamAssignment): Promise<"created" | "skippe
   return "created";
 }
 
-/** T005's other seed step: sync_status's 2 fixed rows (one per source), both starting unlocked/never-synced. */
+/** T005's other seed step: sync_status fixed row (MileSplit only since swim & dive was removed), starting unlocked/never-synced. */
 async function seedSyncStatus(): Promise<void> {
   await db
     .insert(syncStatus)
-    .values([{ source: "swimcloud" }, { source: "milesplit" }])
+    .values([{ source: "milesplit" }]) // swimcloud removed 2026-12-12 (audit T2.10)
     .onConflictDoNothing();
 }
 

@@ -5,6 +5,8 @@ import {
   formatOpponentName,
 } from "@/lib/game/labels";
 import { formatDisplayDate } from "@/lib/game/format-date";
+import { formatEventName } from "@/lib/game/marks";
+import { Mark, PrKey } from "@/components/pr-mark";
 
 const FIELD_LABELS: Record<string, string> = {
   goals: "Goals",
@@ -25,7 +27,8 @@ const FIELD_LABELS: Record<string, string> = {
   parRelative: "Relative to par",
 };
 
-const TH = "px-2.5 py-2 sm:p-2 text-left text-xs font-semibold text-muted whitespace-nowrap";
+const TH =
+  "px-2.5 py-2 sm:p-2 text-left text-xs font-semibold text-muted whitespace-nowrap";
 const TD = "px-2.5 py-2 sm:p-2 text-sm";
 
 /** Renders one team's season summary in whatever shape its sport uses. */
@@ -59,42 +62,63 @@ export function SeasonSummary({ summary }: { summary: SportSummary }) {
   }
 
   const hasEvents = summary.entries.some((e) => e.eventName !== undefined);
+  const anyPr = summary.entries.some((e) => e.isPr);
   return (
-    <div className="table-scroll rounded-panel bg-panel px-4 py-2">
-      <table className="w-full border-collapse">
-        <thead>
-          <tr>
-            <th className={TH}>Date</th>
-            <th className={TH}>Opponent</th>
-            {hasEvents && <th className={TH}>Event</th>}
-            <th className={`${TH} text-center`}>Result</th>
-            <th className={`${TH} text-center`}>Place</th>
-          </tr>
-        </thead>
-        <tbody>
-          {summary.entries.map((entry, i) => (
-            <tr key={i} className="border-t border-line">
-              <td className={`${TD} whitespace-nowrap text-muted tabular-nums`}>
-                {formatDisplayDate(entry.date)}
-              </td>
-              <td className={`${TD} font-semibold`}>
-                {formatOpponentName(entry.opponent)}
-              </td>
-              {hasEvents && <td className={TD}>{entry.eventName}</td>}
-              <td className="px-2.5 py-2 text-center text-sm font-bold whitespace-nowrap tabular-nums sm:p-2.5">
-                {entry.resultValue === undefined
-                  ? "-"
-                  : entry.resultType === "time"
-                    ? formatDuration(entry.resultValue)
-                    : formatDistance(entry.resultValue)}
-              </td>
-              <td className={`${TD} text-center tabular-nums`}>
-                {entry.place ?? "-"}
-              </td>
+    <div className="rounded-panel bg-panel px-4 py-2">
+      {hasEvents && anyPr && (
+        <div className="pt-2">
+          <PrKey />
+        </div>
+      )}
+      <div className="table-scroll">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              <th className={TH}>Date</th>
+              <th className={TH}>Opponent</th>
+              {hasEvents && <th className={TH}>Event</th>}
+              <th className={`${TH} text-center`}>Result</th>
+              <th className={`${TH} text-center`}>Place</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {summary.entries.map((entry, i) => (
+              <tr key={i} className="border-t border-line">
+                <td
+                  className={`${TD} whitespace-nowrap text-muted tabular-nums`}
+                >
+                  {formatDisplayDate(entry.date)}
+                </td>
+                <td className={`${TD} font-semibold`}>
+                  {formatOpponentName(entry.opponent)}
+                </td>
+                {hasEvents && (
+                  <td className={TD}>
+                    {formatEventName(entry.eventName ?? "")}
+                  </td>
+                )}
+                <td className="px-2.5 py-2 text-center text-sm font-bold whitespace-nowrap tabular-nums sm:p-2.5">
+                  {entry.resultValue === undefined ? (
+                    "-"
+                  ) : (
+                    <Mark
+                      isPr={entry.isPr}
+                      text={
+                        entry.resultType === "time"
+                          ? formatDuration(entry.resultValue)
+                          : formatDistance(entry.resultValue)
+                      }
+                    />
+                  )}
+                </td>
+                <td className={`${TD} text-center tabular-nums`}>
+                  {entry.place ?? "-"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

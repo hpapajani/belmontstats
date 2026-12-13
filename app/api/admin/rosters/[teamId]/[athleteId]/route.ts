@@ -15,13 +15,14 @@ interface EditRosterBody {
   grade?: number;
   classYear?: number;
   jerseyNumber?: number | null;
+  isHidden?: boolean;
 }
 
 function parseEditBody(body: unknown): EditRosterBody | null {
   if (typeof body !== "object" || body === null) {
     return null;
   }
-  const { firstName, lastName, grade, classYear, jerseyNumber } =
+  const { firstName, lastName, grade, classYear, jerseyNumber, isHidden } =
     body as Record<string, unknown>;
   if (
     (firstName !== undefined && typeof firstName !== "string") ||
@@ -30,11 +31,19 @@ function parseEditBody(body: unknown): EditRosterBody | null {
     (classYear !== undefined && typeof classYear !== "number") ||
     (jerseyNumber !== undefined &&
       jerseyNumber !== null &&
-      typeof jerseyNumber !== "number")
+      typeof jerseyNumber !== "number") ||
+    (isHidden !== undefined && typeof isHidden !== "boolean")
   ) {
     return null;
   }
-  return { firstName, lastName, grade, classYear, jerseyNumber } as EditRosterBody;
+  return {
+    firstName,
+    lastName,
+    grade,
+    classYear,
+    jerseyNumber,
+    isHidden,
+  } as EditRosterBody;
 }
 
 /** Not in contracts/roster-admin.md (a documented gap — added here, matching T019's editRosterEntry). */

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { game, pageView, season, team, type ViewType } from "@/schema";
 
@@ -156,43 +156,26 @@ export async function getTrafficSummary(): Promise<TrafficSummary> {
   const past7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
   const past30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-  const [totalRows, fanRows, crewRows, p24hRows, p7dRows, p30dRows, uniqueRows] =
-    await Promise.all([
-      db.select({ count: sql<number>`count(*)::int` }).from(pageView),
-      db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(pageView)
-        .where(eq(pageView.viewType, "fan")),
-      db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(pageView)
-        .where(eq(pageView.viewType, "crew")),
-      db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(pageView)
-        .where(gte(pageView.timestamp, past24h)),
-      db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(pageView)
-        .where(gte(pageView.timestamp, past7d)),
-      db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(pageView)
-        .where(gte(pageView.timestamp, past30d)),
-      db
-        .select({
-          count: sql<number>`count(DISTINCT user_agent_hash)::int`,
-        })
-        .from(pageView),
-    ]);
+  // one scan with FILTER instead of seven round trips
+  const [row] = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      fan: sql<number>`(count(*) filter (where ${pageView.viewType} = 'fan'))::int`,
+      crew: sql<number>`(count(*) filter (where ${pageView.viewType} = 'crew'))::int`,
+      p24h: sql<number>`(count(*) filter (where ${pageView.timestamp} >= ${past24h.toISOString()}::timestamptz))::int`,
+      p7d: sql<number>`(count(*) filter (where ${pageView.timestamp} >= ${past7d.toISOString()}::timestamptz))::int`,
+      p30d: sql<number>`(count(*) filter (where ${pageView.timestamp} >= ${past30d.toISOString()}::timestamptz))::int`,
+      unique: sql<number>`count(DISTINCT ${pageView.userAgentHash})::int`,
+    })
+    .from(pageView);
 
-  const totalViews = totalRows[0]?.count ?? 0;
-  const fanViews = fanRows[0]?.count ?? 0;
-  const crewViews = crewRows[0]?.count ?? 0;
-  const viewsPast24h = p24hRows[0]?.count ?? 0;
-  const viewsPast7d = p7dRows[0]?.count ?? 0;
-  const viewsPast30d = p30dRows[0]?.count ?? 0;
-  const uniqueVisitors = uniqueRows[0]?.count ?? 0;
+  const totalViews = row?.total ?? 0;
+  const fanViews = row?.fan ?? 0;
+  const crewViews = row?.crew ?? 0;
+  const viewsPast24h = row?.p24h ?? 0;
+  const viewsPast7d = row?.p7d ?? 0;
+  const viewsPast30d = row?.p30d ?? 0;
+  const uniqueVisitors = row?.unique ?? 0;
 
   const fanPercentage = totalViews > 0 ? Math.round((fanViews / totalViews) * 100) : 0;
   const crewPercentage = totalViews > 0 ? Math.round((crewViews / totalViews) * 100) : 0;
@@ -235,21 +218,23 @@ export async function getMostVisitedTeams(
 
   const totalTeamViews = results.reduce((sum, r) => sum + r.viewCount, 0);
 
+  const ids = results.map((r) => r.teamId).filter((id): id is string => !!id);
+  const details = await db
+    .select({
+      id: team.id,
+      sport: team.sport,
+      gender: team.gender,
+      seasonLabel: season.label,
+    })
+    .from(team)
+    .innerJoin(season, eq(team.seasonId, season.id))
+    .where(inArray(team.id, ids));
+  const byId = new Map(details.map((d) => [d.id, d]));
+
   const teamMetrics: VisitedTeamMetric[] = [];
   for (const r of results) {
     if (!r.teamId) continue;
-    const teamDetails = await db
-      .select({
-        sport: team.sport,
-        gender: team.gender,
-        seasonLabel: season.label,
-      })
-      .from(team)
-      .innerJoin(season, eq(team.seasonId, season.id))
-      .where(eq(team.id, r.teamId))
-      .limit(1);
-
-    const t = teamDetails[0];
+    const t = byId.get(r.teamId);
     teamMetrics.push({
       teamId: r.teamId,
       sport: t ? t.sport : "Unknown Sport",
@@ -327,21 +312,26 @@ export async function getLiveUpdateGateProgress(): Promise<LiveUpdateGateStatus>
   let totalUniqueAcrossGames = 0;
   let gamesMeetingThreshold = 0;
 
+  const gameIds = gameViewStats.map((x) => x.gameId).filter((id): id is string => !!id);
+  const gameRows =
+    gameIds.length > 0
+      ? await db
+          .select({
+            id: game.id,
+            opponent: game.opponent,
+            date: game.date,
+            sport: team.sport,
+            gender: team.gender,
+          })
+          .from(game)
+          .innerJoin(team, eq(game.teamId, team.id))
+          .where(inArray(game.id, gameIds))
+      : [];
+  const gameById = new Map(gameRows.map((r) => [r.id, r]));
+
   for (const stat of gameViewStats) {
     if (!stat.gameId) continue;
-    const gameDetails = await db
-      .select({
-        opponent: game.opponent,
-        date: game.date,
-        sport: team.sport,
-        gender: team.gender,
-      })
-      .from(game)
-      .innerJoin(team, eq(game.teamId, team.id))
-      .where(eq(game.id, stat.gameId))
-      .limit(1);
-
-    const g = gameDetails[0];
+    const g = gameById.get(stat.gameId);
     const uniqueFans = stat.uniqueFanViewers;
     if (uniqueFans > maxUniqueViewers) {
       maxUniqueViewers = uniqueFans;

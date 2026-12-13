@@ -23,8 +23,8 @@ export type GameStatus =
  * has passed (FR-002/FR-014, SC-002's three played-game states).
  *
  * Two sport categories branch away from that default once the date
- * passes: the 4 auto-synced sports (swim & dive, cross country, indoor/
- * outdoor track — FR-027/028/031) compute to `no_data_available` instead
+ * passes: the 3 auto-synced sports (cross country, indoor/outdoor
+ * track — FR-027/028/031) compute to `no_data_available` instead
  * (FR-034) — there's no crew fallback for these sports, so "Stats
  * pending" would be a lie. Field hockey (FR-006, FR-018) computes to
  * `final_score_only` instead — it never gets a box score at all, ever.

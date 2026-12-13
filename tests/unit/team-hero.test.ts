@@ -53,7 +53,7 @@ describe("resolveTeamHero", () => {
   it("falls back to the static default when no season has an image", () => {
     const hero = resolveTeamHero("soccer", "boys", "s2025", [season(2025), season(2026)]);
     expect(hero).toMatchObject({
-      desktop: "/images/teams/soccer-boys-header.jpg",
+      desktop: "/images/teams/soccer-boys-header.webp",
       source: "default",
       sourceSeasonLabel: null,
     });

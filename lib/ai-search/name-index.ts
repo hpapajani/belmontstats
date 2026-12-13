@@ -6,8 +6,6 @@ import { gameStatVolleyball } from "@/schema/stats/volleyball";
 import { gameStatDiamond } from "@/schema/stats/diamond";
 import { gameStatRugby } from "@/schema/stats/rugby";
 import { gameStatTrackField } from "@/schema/stats/track-field";
-import { gameStatSwimming } from "@/schema/stats/swimming";
-import { gameStatDiving } from "@/schema/stats/diving";
 import { eq } from "drizzle-orm";
 import { getCurrentTeamIds } from "@/lib/db/current-teams";
 import { formatOpponentName, formatSportLabel, getActiveSeasonForDate } from "@/lib/game/labels";
@@ -78,7 +76,6 @@ const SPORT_PHRASES: ReadonlyArray<[SportName, string[]]> = [
   ["cross_country", ["cross country", "xc"]],
   ["outdoor_track", ["outdoor track", "track and field", "track field"]],
   ["track", ["indoor track", "track"]],
-  ["swimming", ["swim and dive", "swim dive", "swimming", "swim", "diving", "dive"]],
   ["soccer", ["soccer"]],
   ["lacrosse", ["lacrosse", "lax"]],
   ["volleyball", ["volleyball"]],
@@ -267,7 +264,8 @@ export function buildIndex(data: IndexData, now: Date = new Date()): NameIndex {
     }
     // a name shared by several athletes, with nothing to tell them apart
     let ambiguousAthletes: IndexAthlete[] = [];
-    if (opts?.allowLastName !== false && found.length === 0) {
+    // (also when one other athlete was found: "aaron or henry p" still has an unresolved "aaron")
+    if (opts?.allowLastName !== false && found.length <= 1) {
       for (const tok of rest.trim().split(" ")) {
         if (tok.length < 3 || RESERVED.has(tok) || COMMON_WORDS.has(tok)) continue;
         const group = data.athletes.filter((a) => normalize(a.first).trim() === tok || normalize(a.last).trim() === tok);
@@ -374,7 +372,7 @@ async function loadCaps(teamIds: string[]): Promise<Map<string, TeamCaps>> {
 async function load(): Promise<NameIndex> {
   const currentIds = [...(await getCurrentTeamIds())];
   const [athletes, teamRows, oppRows] = await Promise.all([
-    db.select({ id: athlete.id, first: athlete.firstName, last: athlete.lastName }).from(athlete),
+    db.select({ id: athlete.id, first: athlete.firstName, last: athlete.lastName }).from(athlete).where(eq(athlete.isHidden, false)), // hidden athletes never enter the AI name index (T1.5)
     currentIds.length
       ? db
           .select({ id: team.id, sport: team.sport, gender: team.gender, seasonLabel: season.label })
@@ -392,8 +390,6 @@ async function load(): Promise<NameIndex> {
   const caps = await loadCaps(currentIds);
   const eventRows = await Promise.all([
     db.selectDistinct({ n: gameStatTrackField.eventName }).from(gameStatTrackField),
-    db.selectDistinct({ n: gameStatSwimming.eventName }).from(gameStatSwimming),
-    db.selectDistinct({ n: gameStatDiving.eventName }).from(gameStatDiving),
   ]);
   const events = [...new Set(eventRows.flat().map((r) => r.n).filter((x): x is string => !!x))].sort();
   const oppNames = new Set<string>();

@@ -13,6 +13,8 @@ export interface EntryPageAthlete {
   firstName: string;
   lastName: string;
   jerseyNumber: number | null;
+  /** Live tracking: shows the GK badge on this player's tile. */
+  isGoalie: boolean;
 }
 
 export interface EntryPageData {
@@ -70,6 +72,7 @@ export async function getEntryPageData(
       firstName: athlete.firstName,
       lastName: athlete.lastName,
       jerseyNumber: rosterEntry.jerseyNumber,
+      isGoalie: rosterEntry.isGoalie,
     })
     .from(rosterEntry)
     .innerJoin(athlete, eq(rosterEntry.athleteId, athlete.id))

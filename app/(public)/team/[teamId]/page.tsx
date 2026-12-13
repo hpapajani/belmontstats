@@ -21,7 +21,9 @@ import {
 import { Avatar } from "@/components/avatar";
 import { SportIconBadge } from "@/components/sport-icon-badge";
 import { SeasonSelect } from "./season-select";
+import { dataCreditFor } from "@/lib/ui/data-credit";
 import { ScheduleSection } from "./schedule-section";
+import { CoverageNote } from "@/components/coverage-note";
 import { formatDisplayDate } from "@/lib/game/format-date";
 
 export const revalidate = 300;
@@ -126,6 +128,7 @@ export default async function TeamPage({
 
   const highlight = mostRecentOrNext(data.games);
   const previewGames = buildSchedulePreview(data.games);
+  const dataCredit = dataCreditFor(data.sport); // T1.11: "Schedule data: MaxPreps" etc.
   const allGamesDescending = [...data.games].sort(byDateDescending);
   const headerBgImage = getTeamHeaderImage(data.sport, data.gender);
   const teamName = formatSportLabel(data.sport, data.gender);
@@ -245,6 +248,11 @@ export default async function TeamPage({
             allGames={allGamesDescending}
             sport={data.sport}
           />
+          {dataCredit && (
+            <p className="mt-3 text-xs text-muted">{dataCredit}</p>
+          )}
+          {/* Legal audit T1.18 (F27): stats here cover only recorded games. */}
+          <CoverageNote className="mt-1" />
         </section>
 
         <section

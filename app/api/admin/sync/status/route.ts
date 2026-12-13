@@ -14,16 +14,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(body, { status });
   }
 
-  const [swimcloud, milesplit] = await Promise.all([
-    getSyncHealth("swimcloud"),
-    getSyncHealth("milesplit"),
-  ]);
+  // SwimCloud was removed 2026-12-12 (legal audit T2.10: swim & dive dropped).
+  const milesplit = await getSyncHealth("milesplit");
 
   return NextResponse.json({
-    swimcloud: {
-      lastSuccessAt: swimcloud.lastSuccessAt?.toISOString() ?? null,
-      stale: swimcloud.stale,
-    },
     milesplit: {
       lastSuccessAt: milesplit.lastSuccessAt?.toISOString() ?? null,
       stale: milesplit.stale,

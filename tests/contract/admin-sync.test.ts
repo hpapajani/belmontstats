@@ -55,7 +55,7 @@ describe("POST /api/admin/sync/[source]", () => {
     expect(syncAllSchedules).toHaveBeenCalled();
   });
 
-  it("still routes swimcloud/milesplit through the existing lock-guarded runSync", async () => {
+  it("still routes milesplit through the existing lock-guarded runSync", async () => {
     vi.mocked(runSync).mockResolvedValue({
       resultsUpdated: 3,
       syncedAt: "2026-09-11T00:00:00.000Z",

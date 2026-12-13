@@ -77,8 +77,6 @@ whether the sport is soccer, field hockey, lacrosse, or ice hockey.
 | `game_stat_diamond`       | baseball, softball                               | at_bats, hits, runs, rbis, walks, strikeouts                 |
 | `game_stat_cross_country` | cross_country                                    | time_seconds, place                                          |
 | `game_stat_track_field`   | track (indoor), outdoor_track                    | event_name, result_type (time/distance), result_value, place |
-| `game_stat_swimming`      | swimming                                         | event_name, time_seconds, place                              |
-| `game_stat_diving`        | swimming (swim & dive's second, always-paired shape) | event_name, judged_score, place                          |
 | `game_stat_rugby`         | rugby                                            | tries, conversions, penalty_goals                             |
 | `game_stat_tennis`        | tennis                                           | sets_won, sets_lost, match_result                             |
 
@@ -92,9 +90,9 @@ schema/index.ts's comment for why.
 Each sport maps to exactly one shape via `config/school.config.ts`'s
 `statShapeBySport`, which the write path (`lib/db/box-score.ts`) and the
 rollup interface (`lib/rollup/`) both use to route to the correct table
-— one authoritative mapping, per DES-018. Swim & dive is the one
-exception: it needs both `"swimming"` and `"diving"` shapes
-simultaneously for the same Team, so its box-score read path
-(`lib/db/box-score-read.ts`) queries both tables explicitly instead of
-going through the single-shape-per-sport `statShapeBySport` lookup (see
-data-model.md's gameStatDiving section).
+— one authoritative mapping, per DES-018.
+
+Swim & dive was removed 2026-12-12 (legal audit T2.10: no reliable data
+source). Its `game_stat_swimming` and `game_stat_diving` tables were
+dropped from the database (they were empty), unlike golf/wrestling
+below, which predate that decision.

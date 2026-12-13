@@ -58,7 +58,7 @@ describe("Tier 4 Workload 1 — Student-Fan Browsing Workflow", () => {
     // Custom header photo exists
     const trackBoysHeader = path.join(
       projectRoot,
-      "public/images/teams/track-boys-header.jpg",
+      "public/images/teams/track-boys-header.webp",
     );
     expect(fs.existsSync(trackBoysHeader)).toBe(true);
 

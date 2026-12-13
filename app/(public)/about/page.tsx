@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
+import { schoolConfig } from "@/config/school.config";
 
 export const metadata: Metadata = {
   title: "About",
@@ -91,12 +92,32 @@ export default function AboutPage() {
         <h2 className="text-[1.0625rem] font-bold text-fg">
           Community disclaimer
         </h2>
+        {/* T1.14: open with the shared one-line disclaimer from config. */}
+        <p className="mt-2 max-w-[70ch] font-semibold leading-relaxed text-fg">
+          {schoolConfig.affiliationDisclaimer}
+        </p>
         <p className="mt-2 max-w-[70ch] leading-relaxed">
           Belmont Stats is a student-run and volunteer-maintained community
           resource. It is not an official site of Belmont High School, the
           Belmont Public Schools district, or the Massachusetts Interscholastic
           Athletic Association (MIAA). Athlete names, jersey numbers, and game
           results reflect public varsity interscholastic competitions.
+        </p>
+        <p className="mt-2 max-w-[70ch] leading-relaxed">
+          Photos on this site are used with permission from{" "}
+          {schoolConfig.photographers.map((p, i) => (
+            <span key={p.handle}>
+              {i > 0 && " and "}
+              <a href={p.url} className="underline" rel="noopener noreferrer" target="_blank">
+                {p.name} (@{p.handle})
+              </a>
+            </span>
+          ))}
+          . Schedules and results come from MaxPreps and MileSplit. See the{" "}
+          <Link href="/privacy" className="underline">
+            privacy page
+          </Link>{" "}
+          to ask for a removal.
         </p>
       </section>
     </main>

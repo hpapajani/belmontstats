@@ -5,7 +5,10 @@ export const viewTypeEnum = pgEnum("view_type", ["fan", "crew"]);
 /**
  * Privacy-safe page view telemetry table.
  * Stores anonymous page views distinguishing public fans from stat crew entries.
- * Never stores raw IP addresses, cookies, or user identifiers.
+ * Stores no raw IP address, cookie or account id. `userAgentHash` is a keyed
+ * hash (HMAC) of browser + IP using a secret key (TELEMETRY_SALT_SECRET) that
+ * rotates daily. It can link one visitor's views within a day, but it cannot be
+ * turned back into an IP address without that secret.
  */
 export const pageView = pgTable("page_view", {
   id: uuid("id").primaryKey().defaultRandom(),

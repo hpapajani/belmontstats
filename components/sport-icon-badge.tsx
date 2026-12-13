@@ -121,15 +121,6 @@ function SportVectorGlyph({
           <rect x="6.5" y="10" width="11" height="4" rx="2" />
         </svg>
       );
-    case "swimming":
-      return (
-        <svg {...shared}>
-          <path d="M3 15c1.8 0 2.2-1.5 4-1.5s2.2 1.5 4 1.5 2.2-1.5 4-1.5 2.2 1.5 4 1.5 1.2-.5 2-1" />
-          <path d="M3 19c1.8 0 2.2-1.5 4-1.5s2.2 1.5 4 1.5 2.2-1.5 4-1.5 2.2 1.5 4 1.5 1.2-.5 2-1" />
-          <circle cx="16.5" cy="7.5" r="2" />
-          <path d="M5 11.5 10.5 8l3.5 3" />
-        </svg>
-      );
     case "tennis":
       return (
         <svg {...shared}>

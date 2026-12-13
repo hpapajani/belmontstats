@@ -36,7 +36,6 @@ const FALL_TEAMS: TeamOffering[] = [
   { sport: "soccer", gender: "boys" },
   { sport: "soccer", gender: "girls" },
   { sport: "volleyball", gender: "girls" },
-  { sport: "swimming", gender: "girls" },
   { sport: "field_hockey", gender: "girls" },
 ];
 

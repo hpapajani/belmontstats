@@ -1,16 +1,17 @@
 import { db } from "@/lib/db/client";
 import {
   athlete,
+  athleteNickname,
   contributionRecord,
   game,
   gamePendingResult,
   gameStatCrossCountry,
   gameStatDiamond,
-  gameStatDiving,
+  gameEvent,
+  gameStatBasketball,
   gameStatGolf,
   gameStatInvasion,
   gameStatRugby,
-  gameStatSwimming,
   gameStatTennis,
   gameStatTrackField,
   gameStatVolleyball,
@@ -28,20 +29,21 @@ import {
 export async function resetDb(): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.delete(contributionRecord);
+    await tx.delete(gameEvent);
+    await tx.delete(gameStatBasketball);
     await tx.delete(gameStatInvasion);
     await tx.delete(gameStatVolleyball);
     await tx.delete(gameStatDiamond);
     await tx.delete(gameStatCrossCountry);
     await tx.delete(gameStatTrackField);
-    await tx.delete(gameStatSwimming);
     await tx.delete(gameStatGolf);
     await tx.delete(gameStatTennis);
     await tx.delete(gameStatWrestling);
     await tx.delete(gameStatRugby);
-    await tx.delete(gameStatDiving);
     await tx.delete(gamePendingResult);
     await tx.delete(rosterEntry);
     await tx.delete(game);
+    await tx.delete(athleteNickname);
     await tx.delete(athlete);
     await tx.delete(team);
     await tx.delete(season);

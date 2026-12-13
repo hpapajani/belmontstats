@@ -13,6 +13,9 @@ if (fs.existsSync(envPath)) {
 export default defineConfig({
   test: {
     environment: "node",
+    // The router-era search tests exercise the router design. The default design is Gemini-only,
+    // and tests/unit/gemini-only-search.test.ts switches to it explicitly.
+    env: { SEARCH_MODE: "router" },
     include: [
       "tests/unit/**/*.test.ts",
       "tests/integration/**/*.test.ts",

@@ -11,7 +11,7 @@ import type { SyncSource } from "@/lib/scraper/types";
 type Params = { params: Promise<{ source: string }> };
 
 /**
- * "maxpreps" is handled separately from `SyncSource` (swimcloud/milesplit)
+ * "maxpreps" is handled separately from `SyncSource` (milesplit)
  * — it has no `sync_status` row/lock (schema/sync-status.ts's `sync_source`
  * enum only ever covered the two zero-fallback sync pipelines, FR-046).
  * MaxPreps's schedule sync doesn't need that lock: its per-row upserts are
@@ -20,7 +20,7 @@ type Params = { params: Promise<{ source: string }> };
  * anything unsafe.
  */
 function isSyncSource(value: string): value is SyncSource {
-  return value === "swimcloud" || value === "milesplit";
+  return value === "milesplit"; // "swimcloud" removed 2026-12-12 (legal audit T2.10)
 }
 
 /** Thin per ARCH-001 (contracts/sync-status.md `POST /api/admin/sync/[source]`, manual trigger). */

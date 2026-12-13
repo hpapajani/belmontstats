@@ -3,10 +3,18 @@ import {
   type Gender,
   type SportName,
 } from "@/config/school.config";
+import { politeFetch } from "./polite-fetch";
 import type { ExternalStatResult, ExternalStatSource } from "./types";
 
-const USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+/**
+ * LEGAL AUDIT T1.9/T1.10 (finding F7), tested 2026-12-06: MileSplit's
+ * robots.txt contains `Disallow: /api/` for every bot except Google and Bing.
+ * Steps 1 and 3 below call `/api/v1/...`, so `politeFetch` now refuses them
+ * (RobotsDisallowedError) and this scraper CANNOT run. It is switched off in
+ * vercel.json. Do NOT work around this by disguising the bot: wait for the
+ * athletic director's answer to Q. 11 (a direct data export) instead.
+ * Requests no longer send the fake `X-Requested-With` header either.
+ */
 
 /** FR-048: fixed, conservative delay between requests — MileSplit's per-meet enumeration means many more requests per team than MaxPreps/SwimCloud (research.md #2). */
 const REQUEST_DELAY_MS = 1500;
@@ -157,9 +165,7 @@ export const mileSplitSource: ExternalStatSource = {
 };
 
 async function fetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url, {
-    headers: { "User-Agent": USER_AGENT, "X-Requested-With": "XMLHttpRequest" },
-  });
+  const response = await politeFetch(url);
   if (!response.ok) {
     throw new Error(
       `MileSplit request failed: ${response.status} ${response.statusText}`,
@@ -169,7 +175,7 @@ async function fetchJson(url: string): Promise<unknown> {
 }
 
 async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+  const response = await politeFetch(url);
   if (!response.ok) {
     throw new Error(
       `MileSplit request failed: ${response.status} ${response.statusText}`,

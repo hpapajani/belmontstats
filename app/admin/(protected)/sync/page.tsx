@@ -11,20 +11,14 @@ function formatLastSuccess(lastSuccessAt: Date | null): string {
 }
 
 /**
- * Admin sync screen (T064, FR-030/FR-038 AMENDED, FR-041): SwimCloud/
- * MileSplit manual-trigger buttons plus a sync-health warning banner
- * when either source hasn't succeeded in 14+ days (FR-038, SC-014).
+ * Admin sync screen (T064, FR-030/FR-038 AMENDED, FR-041): MileSplit
+ * manual-trigger button plus a sync-health warning banner
+ * when it hasn't succeeded in 14+ days (FR-038, SC-014).
  */
 export default async function SyncPage() {
-  const [swimcloud, milesplit] = await Promise.all([
-    getSyncHealth("swimcloud"),
-    getSyncHealth("milesplit"),
-  ]);
+  // SwimCloud was removed 2026-12-12 (legal audit T2.10: swim & dive dropped).
+  const milesplit = await getSyncHealth("milesplit");
   const staleSources = [
-    swimcloud.stale && {
-      name: "SwimCloud",
-      lastSuccessAt: swimcloud.lastSuccessAt,
-    },
     milesplit.stale && {
       name: "MileSplit",
       lastSuccessAt: milesplit.lastSuccessAt,
@@ -68,18 +62,6 @@ export default async function SyncPage() {
         </div>
         <div className="mt-4">
           <SyncTriggerButton source="maxpreps" label="All Schedules" />
-        </div>
-      </section>
-
-      <section className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
-        <h2 className="font-display text-sm font-semibold tracking-wider text-navy uppercase">
-          SwimCloud
-        </h2>
-        <p className="mt-1 text-sm text-gray-500">
-          Last successful sync: {formatLastSuccess(swimcloud.lastSuccessAt)}
-        </p>
-        <div className="mt-3">
-          <SyncTriggerButton source="swimcloud" label="SwimCloud" />
         </div>
       </section>
 

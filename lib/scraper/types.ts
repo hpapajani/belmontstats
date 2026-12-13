@@ -33,7 +33,7 @@ export interface ExternalScheduleSource {
 }
 
 /** NEW (FR-046, research.md #1, 002-full-season-data-rollout) — matches schema/sync-status.ts's `sync_source` enum. */
-export type SyncSource = "swimcloud" | "milesplit";
+export type SyncSource = "milesplit"; // "swimcloud" removed 2026-12-12 (legal audit T2.10)
 
 /**
  * NEW (FR-035, 002-full-season-data-rollout, data-model.md
@@ -51,7 +51,7 @@ export interface ExternalStatResult {
     athleteName: string;
     eventName: string;
     resultValue: number;
-    /** Omitted for diving (always a judged score, never a time/distance choice). */
+    /** Omitted when the source doesn't say; track then defaults to "time". */
     resultType?: "time" | "distance";
     place?: number;
   }[];
@@ -59,9 +59,9 @@ export interface ExternalStatResult {
 
 /**
  * Boundary interface for "wherever per-athlete stat results come from"
- * (SwimCloud, MileSplit) — mirrors `ExternalScheduleSource`'s shape
+ * (MileSplit) — mirrors `ExternalScheduleSource`'s shape
  * exactly, same testable-against-a-fake-source reasoning (research.md
- * #2). Both `swimcloud-source.ts` and `milesplit-source.ts` implement
+ * #2). `milesplit-source.ts` implements
  * this once for two different consumers: the ongoing sync
  * (`stat-sync.ts`, attach-only) and the historical backfill scripts
  * (create-if-missing) — see contracts/stat-sync.md.

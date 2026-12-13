@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * Founder decision 2026-09-14 (Gate 4 finding): the 2025-26 historical
- * teams a MileSplit/SwimCloud backfill attaches results to have no
+ * teams a MileSplit backfill attaches results to have no
  * roster at all (FR-008 scoped roster entry to current teams only), so
  * every reported athlete name is unmatched. Rather than silently drop
  * that data or auto-create Athlete records with no human review, each
@@ -22,7 +22,7 @@ export default async function BackfillReviewPage() {
         Backfill Review
       </h1>
       <p className="text-sm text-gray-500">
-        Athlete names a historical results backfill (MileSplit, SwimCloud) found
+        Athlete names a historical results backfill (MileSplit) found
         with no matching roster entry. Confirm to create a real athlete and
         attach their results, or ignore.
       </p>

@@ -4,10 +4,9 @@ import { gameStatVolleyball } from "@/schema/stats/volleyball";
 import { gameStatDiamond } from "@/schema/stats/diamond";
 import { gameStatCrossCountry } from "@/schema/stats/cross-country";
 import { gameStatTrackField } from "@/schema/stats/track-field";
-import { gameStatSwimming } from "@/schema/stats/swimming";
 import { gameStatTennis } from "@/schema/stats/tennis";
 import { gameStatRugby } from "@/schema/stats/rugby";
-import { gameStatDiving } from "@/schema/stats/diving";
+import { gameStatBasketball } from "@/schema/stats/basketball";
 import { StatValidationError } from "@/lib/errors";
 import {
   asStatRecord,
@@ -31,10 +30,9 @@ export type StatTable =
   | typeof gameStatDiamond
   | typeof gameStatCrossCountry
   | typeof gameStatTrackField
-  | typeof gameStatSwimming
   | typeof gameStatTennis
   | typeof gameStatRugby
-  | typeof gameStatDiving;
+  | typeof gameStatBasketball;
 
 export interface BuiltStatRows {
   table: StatTable;
@@ -89,7 +87,7 @@ function buildTennisRows(
   return { table: gameStatTennis, rows };
 }
 
-/** Validates the `events` array shared by trackAndField, swimming, and diving statFields. */
+/** Validates the `events` array in trackAndField statFields. */
 function validateEventsArray(statFields: unknown): Record<string, unknown>[] {
   const obj = asStatRecord(statFields);
   const events = obj.events;
@@ -122,39 +120,6 @@ function buildTrackFieldRows(
   return { table: gameStatTrackField, rows };
 }
 
-function buildSwimmingRows(
-  gameId: string,
-  submissions: StatSubmissionInput[],
-): BuiltStatRows {
-  const rows = submissions.flatMap((s) =>
-    validateEventsArray(s.statFields).map((event) => ({
-      gameId,
-      athleteId: s.athleteId,
-      eventName: validateNonEmptyString(event, "eventName"),
-      timeSeconds: validatePositiveNumber(event, "timeSeconds"),
-      place: validateOptionalPositiveInt(event, "place"),
-    })),
-  );
-  return { table: gameStatSwimming, rows };
-}
-
-/** Mirrors buildSwimmingRows, substituting a judged score for a time (FR-032, research.md #3). */
-function buildDivingRows(
-  gameId: string,
-  submissions: StatSubmissionInput[],
-): BuiltStatRows {
-  const rows = submissions.flatMap((s) =>
-    validateEventsArray(s.statFields).map((event) => ({
-      gameId,
-      athleteId: s.athleteId,
-      eventName: validateNonEmptyString(event, "eventName"),
-      judgedScore: validatePositiveNumber(event, "judgedScore"),
-      place: validateOptionalPositiveInt(event, "place"),
-    })),
-  );
-  return { table: gameStatDiving, rows };
-}
-
 const INVASION_FIELDS = ["goals", "assists", "shots", "saves"] as const;
 const VOLLEYBALL_FIELDS = [
   "kills",
@@ -172,6 +137,15 @@ const DIAMOND_FIELDS = [
   "strikeouts",
 ] as const;
 const RUGBY_FIELDS = ["tries", "conversions", "penaltyGoals"] as const;
+const BASKETBALL_FIELDS = [
+  "points",
+  "rebounds",
+  "assists",
+  "steals",
+  "blocks",
+  "turnovers",
+  "fouls",
+] as const;
 
 /** Validates every submitted athlete's statFields for `shape` and builds the rows to write. */
 export function buildStatRows(
@@ -208,15 +182,18 @@ export function buildStatRows(
         gameId,
         submissions,
       );
+    case "basketball":
+      return buildFlatNumericRows(
+        gameStatBasketball,
+        BASKETBALL_FIELDS,
+        gameId,
+        submissions,
+      );
     case "crossCountry":
       return buildCrossCountryRows(gameId, submissions);
     case "tennis":
       return buildTennisRows(gameId, submissions);
     case "trackAndField":
       return buildTrackFieldRows(gameId, submissions);
-    case "swimming":
-      return buildSwimmingRows(gameId, submissions);
-    case "diving":
-      return buildDivingRows(gameId, submissions);
   }
 }

@@ -214,7 +214,7 @@ describe("Tier 1 Feature 5 — Sports Photo Headers", () => {
   it("verifies Boys Soccer header background photo exists in public/images/teams/", () => {
     const imgPath = path.join(
       projectRoot,
-      "public/images/teams/soccer-boys-header.jpg",
+      "public/images/teams/soccer-boys-header.webp",
     );
     expect(fs.existsSync(imgPath)).toBe(true);
     expect(fs.statSync(imgPath).size).toBeGreaterThan(500000);
@@ -223,7 +223,7 @@ describe("Tier 1 Feature 5 — Sports Photo Headers", () => {
   it("verifies Girls Soccer header background photo exists in public/images/teams/", () => {
     const imgPath = path.join(
       projectRoot,
-      "public/images/teams/soccer-girls-header.jpg",
+      "public/images/teams/soccer-girls-header.webp",
     );
     expect(fs.existsSync(imgPath)).toBe(true);
     expect(fs.statSync(imgPath).size).toBeGreaterThan(500000);
@@ -232,7 +232,7 @@ describe("Tier 1 Feature 5 — Sports Photo Headers", () => {
   it("verifies Boys Track & Field header background photo exists in public/images/teams/", () => {
     const imgPath = path.join(
       projectRoot,
-      "public/images/teams/track-boys-header.jpg",
+      "public/images/teams/track-boys-header.webp",
     );
     expect(fs.existsSync(imgPath)).toBe(true);
     expect(fs.statSync(imgPath).size).toBeGreaterThan(500000);
@@ -241,7 +241,7 @@ describe("Tier 1 Feature 5 — Sports Photo Headers", () => {
   it("verifies Girls Track & Field header background photo exists in public/images/teams/", () => {
     const imgPath = path.join(
       projectRoot,
-      "public/images/teams/track-girls-header.jpg",
+      "public/images/teams/track-girls-header.webp",
     );
     expect(fs.existsSync(imgPath)).toBe(true);
     expect(fs.statSync(imgPath).size).toBeGreaterThan(500000);

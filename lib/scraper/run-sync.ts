@@ -6,7 +6,6 @@ import {
 import { acquireLock, recordSuccess, releaseLock } from "./sync-lock";
 import { syncStatsForTeam } from "./stat-sync";
 import { findCurrentTeamId } from "./sync";
-import { swimCloudSource } from "./swimcloud-source";
 import { mileSplitSource } from "./milesplit-source";
 import type { ExternalStatSource, SyncSource } from "./types";
 import { SourceUnreachableError } from "@/lib/errors";
@@ -19,16 +18,14 @@ function sleep(ms: number): Promise<void> {
 }
 
 const SOURCE_ADAPTERS: Record<SyncSource, ExternalStatSource> = {
-  swimcloud: swimCloudSource,
   milesplit: mileSplitSource,
 };
 
 /** Which sports this source covers, and which config field holds each team's URL. */
 const SOURCE_SPORTS: Record<
   SyncSource,
-  { sports: SportName[]; urlField: "swimCloudTeamUrl" | "mileSplitTeamUrl" }
+  { sports: SportName[]; urlField: "mileSplitTeamUrl" }
 > = {
-  swimcloud: { sports: ["swimming"], urlField: "swimCloudTeamUrl" },
   milesplit: {
     sports: ["cross_country", "track", "outdoor_track"],
     urlField: "mileSplitTeamUrl",
@@ -68,7 +65,7 @@ export async function runSync(source: SyncSource): Promise<RunSyncResult> {
         if (!teamId) {
           continue;
         }
-        // Both stubs (swimcloud-source.ts, milesplit-source.ts) are still
+        // The MileSplit source is still
         // a KNOWN GAP — real markup parsing lands in Phase 8/9. Once it
         // does, a genuine parse failure should throw a distinguishable
         // error so this can map it to SourceParseError instead; for now

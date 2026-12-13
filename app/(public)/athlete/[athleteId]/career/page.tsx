@@ -10,6 +10,7 @@ import { formatSportLabel } from "@/lib/game/labels";
 import { Avatar } from "@/components/avatar";
 import { SportIconBadge } from "@/components/sport-icon-badge";
 import { SeasonSummary } from "../season-summary";
+import { CoverageNote } from "@/components/coverage-note";
 
 export const revalidate = 300;
 
@@ -77,6 +78,9 @@ export default async function AthleteCareerPage({
           </div>
         </div>
       </header>
+
+      {/* Legal audit T1.18 (F27): stats here cover only recorded games. */}
+      <CoverageNote className="px-1" />
 
       {rollup.teams.length === 0 ? (
         <p className="rounded-panel bg-panel p-4 text-muted">

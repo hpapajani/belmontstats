@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createAdminSession } from "@/lib/auth/admin-session";
 import { adminLoginRule, assertNotRateLimited } from "@/lib/auth/rate-limit";
 import { getClientIp } from "@/lib/http/client-ip";
-import { InvalidAdminSecretError } from "@/lib/errors";
+import { InvalidAdminSecretError, RateLimitedError } from "@/lib/errors";
 
 export async function loginAction(
   _prevState: string | null,
@@ -23,7 +23,12 @@ export async function loginAction(
     if (error instanceof InvalidAdminSecretError) {
       return error.userMessage;
     }
-    return "Too many attempts, try again in a few minutes";
+    // Only claim "too many attempts" when that is really what happened.
+    // Anything else (e.g. the database being down) gets a generic message.
+    if (error instanceof RateLimitedError) {
+      return "Too many attempts, try again in a few minutes";
+    }
+    return "Something went wrong, try again";
   }
 
   redirect("/admin/games");

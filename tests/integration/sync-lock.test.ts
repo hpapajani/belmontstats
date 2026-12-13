@@ -8,6 +8,7 @@ import {
   releaseLock,
 } from "@/lib/scraper/sync-lock";
 import { SyncInProgressError } from "@/lib/errors";
+import { eq } from "drizzle-orm";
 
 /** T045 (US8, FR-046, research.md #1): the atomic lock correctly serializes two concurrent callers. */
 describe("sync-lock", () => {
@@ -15,13 +16,13 @@ describe("sync-lock", () => {
     await db.delete(syncStatus);
     await db
       .insert(syncStatus)
-      .values([{ source: "swimcloud" }, { source: "milesplit" }]);
+      .values([{ source: "milesplit" }]);
   });
 
   it("one of two concurrent acquireLock calls succeeds, the other is rejected", async () => {
     const results = await Promise.allSettled([
-      acquireLock("swimcloud"),
-      acquireLock("swimcloud"),
+      acquireLock("milesplit"),
+      acquireLock("milesplit"),
     ]);
     const fulfilled = results.filter((r) => r.status === "fulfilled");
     const rejected = results.filter((r) => r.status === "rejected");
@@ -41,19 +42,34 @@ describe("sync-lock", () => {
   });
 
   it("locking one source doesn't block the other", async () => {
-    await acquireLock("swimcloud");
+    await acquireLock("milesplit");
     await expect(acquireLock("milesplit")).resolves.toBeUndefined();
   });
 
   it("getSyncHealth reports stale when never synced, not stale after recordSuccess", async () => {
-    const before = await getSyncHealth("swimcloud");
+    const before = await getSyncHealth("milesplit");
     expect(before.stale).toBe(true);
     expect(before.lastSuccessAt).toBeNull();
 
-    await recordSuccess("swimcloud");
+    await recordSuccess("milesplit");
 
-    const after = await getSyncHealth("swimcloud");
+    const after = await getSyncHealth("milesplit");
     expect(after.stale).toBe(false);
     expect(after.lastSuccessAt).not.toBeNull();
+  });
+
+  it("takes over a lock that is older than the expiry (an abandoned sync)", async () => {
+    await acquireLock("milesplit");
+    // Pretend the sync that took the lock died 20 minutes ago.
+    await db
+      .update(syncStatus)
+      .set({ lockedAt: new Date(Date.now() - 20 * 60 * 1000) })
+      .where(eq(syncStatus.source, "milesplit"));
+    await expect(acquireLock("milesplit")).resolves.toBeUndefined();
+  });
+
+  it("does NOT take over a fresh lock", async () => {
+    await acquireLock("milesplit");
+    await expect(acquireLock("milesplit")).rejects.toThrow(SyncInProgressError);
   });
 });

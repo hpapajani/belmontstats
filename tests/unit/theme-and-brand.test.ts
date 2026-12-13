@@ -39,9 +39,9 @@ describe("Theme & Brand Assets", () => {
   it("populates schoolConfig.heroImages with action photos in /images/hero/ and boys track header", () => {
     expect(schoolConfig.heroImages.length).toBeGreaterThanOrEqual(3);
     for (const img of schoolConfig.heroImages) {
-      expect(img).toMatch(/^\/images\/(hero\/hero-\d+|teams\/boys_track_header)\.jpg$/);
+      expect(img).toMatch(/^\/images\/(hero\/hero-\d+|teams\/track-boys-header)\.webp$/);
     }
-    expect(schoolConfig.heroImages).toContain("/images/teams/boys_track_header.jpg");
+    expect(schoolConfig.heroImages).toContain("/images/teams/track-boys-header.webp");
   });
 
   it("verifies Marauder brand colors in schoolConfig", () => {
@@ -102,9 +102,9 @@ describe("Theme & Brand Assets", () => {
   });
 
   describe("Basketball Sport Configuration", () => {
-    it("includes basketball in statShapeBySport with invasion shape", async () => {
+    it("gives basketball its own stat shape (points, rebounds, ...), no longer the soccer one", async () => {
       const { statShapeBySport } = await import("@/config/school.config");
-      expect(statShapeBySport.basketball).toBe("invasion");
+      expect(statShapeBySport.basketball).toBe("basketball");
     });
 
     it("configures boys and girls basketball in schoolConfig.sports under winter", () => {

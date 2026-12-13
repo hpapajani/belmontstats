@@ -15,7 +15,7 @@ test.describe("Stats crew entry form", () => {
     });
     await seedAthlete(teamId, { firstName: "Jane", lastName: "Doe" });
 
-    await page.goto(`/entry/${gameId}`);
+    await page.goto(`/entry/${gameId}?form=classic`);
     await expect(
       page.getByRole("heading", { name: /Enter stats/ }),
     ).toBeVisible();
@@ -44,7 +44,7 @@ test.describe("Stats crew entry form", () => {
     });
     await seedAthlete(teamId);
 
-    await page.goto(`/entry/${gameId}`);
+    await page.goto(`/entry/${gameId}?form=classic`);
     await page.getByLabel("Access code").fill(pin);
     await page.getByRole("button", { name: "Continue" }).click();
 
@@ -67,7 +67,7 @@ test.describe("Stats crew entry form", () => {
     });
     await seedAthlete(teamId);
 
-    await page.goto(`/entry/${gameId}`);
+    await page.goto(`/entry/${gameId}?form=classic`);
     await page.getByLabel("Access code").fill("000000");
     await page.getByRole("button", { name: "Continue" }).click();
 

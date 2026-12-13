@@ -1,4 +1,5 @@
 import { formatMark } from "./event-templates";
+import { formatEventName } from "@/lib/game/marks";
 import { statsForShape } from "@/lib/stats/definitions";
 import type { StatShape } from "@/config/school.config";
 import type { CompareWidget, PlayerWidget, Seg } from "./types";
@@ -6,7 +7,7 @@ import { b, link, t, type Built } from "./templates";
 
 /**
  * Pure builders for the player widget and for comparing athletes in sports
- * whose results are times and marks (track, cross country, swimming, diving)
+ * whose results are times and marks (track, cross country)
  * or mixed sports. Rows in, `{ sentence, widget }` out, like templates.ts.
  */
 
@@ -46,7 +47,7 @@ export interface BestMark {
   gameId: string;
 }
 
-/** Diving and distance events are better when higher; times are better when lower. */
+/** Distance (and score) marks are better when higher; times are better when lower. */
 export const lowerIsBetter = (type: BestMark["resultType"]): boolean => type === "time";
 
 const EVENT_FALLBACK = "Race";
@@ -56,7 +57,7 @@ export function bestByEvent(entries: LogEntry[]): BestMark[] {
   const best = new Map<string, BestMark>();
   for (const e of entries) {
     if (typeof e.resultValue !== "number") continue;
-    const event = e.eventName ?? EVENT_FALLBACK;
+    const event = e.eventName ? formatEventName(e.eventName) : EVENT_FALLBACK; // short name, so "100 Meter Dash" and "100m" are one event
     const cur = best.get(event);
     const better = !cur || (lowerIsBetter(e.resultType) ? e.resultValue < cur.value : e.resultValue > cur.value);
     if (better) best.set(event, { event, value: e.resultValue, resultType: e.resultType, place: e.place, gameId: e.gameId });

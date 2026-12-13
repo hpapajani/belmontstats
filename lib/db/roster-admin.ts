@@ -22,6 +22,8 @@ export interface AdminRosterEntry {
   isAlumnus: boolean;
   classYear: number | null;
   jerseyNumber: number | null;
+  /** Legal audit T1.6: true = the athlete is hidden from the whole public site. */
+  isHidden: boolean;
 }
 
 /**
@@ -43,6 +45,7 @@ export async function getTeamRosterForAdmin(
       grade: athlete.grade,
       classYear: athlete.classYear,
       jerseyNumber: rosterEntry.jerseyNumber,
+      isHidden: athlete.isHidden,
     })
     .from(rosterEntry)
     .innerJoin(athlete, eq(rosterEntry.athleteId, athlete.id))
@@ -179,6 +182,8 @@ export interface EditRosterEntryInput {
   /** FR-001: graduation year, settable during edit as well as create. */
   classYear?: number;
   jerseyNumber?: number | null;
+  /** Legal audit T1.6: hide (true) or show (false) this athlete on the public site. */
+  isHidden?: boolean;
   ipAddress: string;
 }
 
@@ -209,6 +214,7 @@ export async function editRosterEntry(input: EditRosterEntryInput): Promise<void
       .select({
         athleteId: rosterEntry.athleteId,
         classYear: athlete.classYear,
+        isHidden: athlete.isHidden,
       })
       .from(rosterEntry)
       .innerJoin(athlete, eq(rosterEntry.athleteId, athlete.id))
@@ -228,6 +234,10 @@ export async function editRosterEntry(input: EditRosterEntryInput): Promise<void
     if (input.firstName !== undefined) athleteUpdates.firstName = input.firstName.trim();
     if (input.lastName !== undefined) athleteUpdates.lastName = input.lastName.trim();
     if (input.classYear !== undefined) athleteUpdates.classYear = input.classYear;
+    // Only counts as a hide/unhide when the value actually changes.
+    const visibilityChanged =
+      input.isHidden !== undefined && input.isHidden !== existing[0].isHidden;
+    if (input.isHidden !== undefined) athleteUpdates.isHidden = input.isHidden;
     if (input.grade !== undefined && effectiveClassYear === null) {
       validateGrade(input.grade);
       athleteUpdates.grade = input.grade;
@@ -252,11 +262,17 @@ export async function editRosterEntry(input: EditRosterEntryInput): Promise<void
       gameId: null,
       contributorName: "admin",
       action: "edit",
-      resource: `${input.teamId}:${input.athleteId}`,
+      // A hide/unhide gets its own marker so it can be found in the audit trail (T1.6).
+      resource: visibilityChanged
+        ? `${input.teamId}:${input.athleteId}:${input.isHidden ? "hide" : "unhide"}`
+        : `${input.teamId}:${input.athleteId}`,
       ipAddress: input.ipAddress,
     });
   });
   safeRevalidatePath(`/team/${input.teamId}`);
+  // A hidden athlete also disappears from (or returns to) these public pages.
+  safeRevalidatePath(`/athlete/${input.athleteId}`);
+  safeRevalidatePath("/alumni");
 }
 
 export interface SearchAthleteMatch {

@@ -24,14 +24,14 @@ describe("stats_synced gating", () => {
 
   it("getAthleteStats surfaces a stats_synced game's results", async () => {
     const { gameId, teamId } = await seedGame({
-      sport: "swimming",
+      sport: "cross_country",
       gender: "girls",
       gameStatus: "scheduled",
       date: "2026-09-20",
     });
     await seedAthlete(teamId, { firstName: "Jane", lastName: "Doe" });
 
-    await syncStatsForTeam(teamId, "swimming", [
+    await syncStatsForTeam(teamId, "cross_country", [
       {
         date: "2026-09-20",
         opponent: "Test Opponent",

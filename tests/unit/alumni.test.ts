@@ -79,12 +79,12 @@ describe("groupAlumniBySport", () => {
         firstName: "Morgan",
         lastName: "Diaz",
         classYear: 2023,
-        sport: "swimming",
+        sport: "tennis",
         gender: "boys",
         seasonLabel: "Winter 2022",
       },
     ];
     const result = groupAlumniBySport(rows, today);
-    expect([...result.keys()].sort()).toEqual(["soccer", "swimming"]);
+    expect([...result.keys()].sort()).toEqual(["soccer", "tennis"]);
   });
 });

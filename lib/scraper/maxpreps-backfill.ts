@@ -15,7 +15,7 @@ import type { ExternalScheduleSource } from "./types";
  * entry point that calls `runMaxPrepsBackfill()`.
  */
 
-/** FR-012's exact scope — swimming/cross_country/track/outdoor_track excluded (US6/US9 own those via MileSplit/SwimCloud). */
+/** FR-012's exact scope — cross_country/track/outdoor_track excluded (US6 owns those via MileSplit). Swim & dive was removed 2026-12-12 (legal audit T2.10). */
 export const MAXPREPS_BACKFILL_SPORTS = new Set<SportName>([
   "soccer",
   "ice_hockey",

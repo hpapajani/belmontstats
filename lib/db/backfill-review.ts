@@ -237,37 +237,42 @@ export async function listPendingAthletes(): Promise<PendingAthleteGroup[]> {
     }
   }
 
-  const rosterIndex = await buildCurrentRosterIndex();
+  const teamIds = new Set([...groups.values()].map((g) => g.teamId));
+  // independent lookups run together: each round trip to the database costs ~80ms
+  const [rosterIndex, allAthletes, entries] = await Promise.all([
+    buildCurrentRosterIndex(),
+    groups.size > 0
+      ? db
+          .select({
+            id: athlete.id,
+            firstName: athlete.firstName,
+            lastName: athlete.lastName,
+            classYear: athlete.classYear,
+          })
+          .from(athlete)
+      : Promise.resolve([]),
+    groups.size > 0
+      ? db
+          .select({ athleteId: rosterEntry.athleteId, teamId: rosterEntry.teamId })
+          .from(rosterEntry)
+          .where(inArray(rosterEntry.teamId, [...teamIds]))
+      : Promise.resolve([]),
+  ]);
 
   const profilesByName = new Map<string, ExistingProfile[]>();
-  const teamIds = new Set([...groups.values()].map((g) => g.teamId));
   const onTeamKeys = new Set<string>();
-  if (groups.size > 0) {
-    const allAthletes = await db
-      .select({
-        id: athlete.id,
-        firstName: athlete.firstName,
-        lastName: athlete.lastName,
-        classYear: athlete.classYear,
-      })
-      .from(athlete);
-    for (const a of allAthletes) {
-      const key = normalizeName(`${a.firstName} ${a.lastName}`);
-      const list = profilesByName.get(key) ?? [];
-      list.push({
-        athleteId: a.id,
-        name: `${a.firstName} ${a.lastName}`.trim(),
-        classYear: a.classYear,
-        onTeam: false,
-      });
-      profilesByName.set(key, list);
-    }
-    const entries = await db
-      .select({ athleteId: rosterEntry.athleteId, teamId: rosterEntry.teamId })
-      .from(rosterEntry)
-      .where(inArray(rosterEntry.teamId, [...teamIds]));
-    for (const e of entries) onTeamKeys.add(`${e.teamId}::${e.athleteId}`);
+  for (const a of allAthletes) {
+    const key = normalizeName(`${a.firstName} ${a.lastName}`);
+    const list = profilesByName.get(key) ?? [];
+    list.push({
+      athleteId: a.id,
+      name: `${a.firstName} ${a.lastName}`.trim(),
+      classYear: a.classYear,
+      onTeam: false,
+    });
+    profilesByName.set(key, list);
   }
+  for (const e of entries) onTeamKeys.add(`${e.teamId}::${e.athleteId}`);
 
   const result: PendingAthleteGroup[] = [];
   for (const group of groups.values()) {

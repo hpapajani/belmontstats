@@ -7,6 +7,7 @@ import {
   loadSidePair,
   needsNonFlat,
   pickTeamPair,
+  resolveAmbiguousPartner,
   declineAnswer,
   type AthleteSide,
   type Deps,
@@ -25,6 +26,7 @@ import { JUDGMENT_FALLBACK_CONFIG, TIER_CONFIG, type TierConfig } from "./models
 import type { IndexAthlete, IndexTeam, NameIndex } from "./name-index";
 import type { Parsed } from "./router";
 import { b, buildCompareAthletes, t } from "./templates";
+import { TRACKED_PHRASE_RULE, ensureTrackedPhrase } from "./tracked-phrase";
 import type { TeamScheduleData } from "@/lib/db/public-reads";
 import {
   LIMIT_DETAIL,
@@ -44,11 +46,13 @@ export const JUDGMENT_SYSTEM_PROMPT = [
   "3. If the two athletes play different sports, or the sample is small, say so in the caveat. Sports cannot be compared fairly on raw counts.",
   "4. Never decide when the table says an athlete lacks enough recorded games.",
   "5. Write plain sentences. No markdown, no headings, no emoji.",
+  // Legal audit T1.20: the examples below use the phrase too, because the model copies its examples.
+  `6. ${TRACKED_PHRASE_RULE} Put this in the verdict.`,
   'Respond with ONLY JSON: {"verdict": string, "evidence": string[], "caveat": string}. verdict is one sentence naming who is stronger and in what. evidence is one to three short sentences, each using numbers from the table. caveat is one sentence, or an empty string.',
   "Example input: Athlete A (soccer, 0.90 goals per game, team average 0.40, rank 1 of 12) vs Athlete B (soccer, 0.50 goals per game, rank 3 of 12).",
-  'Example output: {"verdict":"Athlete A is the stronger scorer.","evidence":["Athlete A scores 0.90 goals per game against a team average of 0.40.","Athlete B scores 0.50 per game and ranks 3 of 12."],"caveat":"Both played enough games for a fair comparison."}',
+  'Example output: {"verdict":"In stats tracked, Athlete A is the stronger scorer.","evidence":["Athlete A scores 0.90 goals per game against a team average of 0.40.","Athlete B scores 0.50 per game and ranks 3 of 12."],"caveat":"Both played enough games for a fair comparison."}',
   "Example input: Athlete C (soccer) vs Athlete D (track, no per-game rate).",
-  'Example output: {"verdict":"These two play different sports, so there is no fair winner.","evidence":["Athlete C ranks 2 of 14 on the team."],"caveat":"Track results are times, not counts, so they cannot be lined up with soccer stats."}',
+  'Example output: {"verdict":"In stats tracked, these two play different sports, so there is no fair winner.","evidence":["Athlete C ranks 2 of 14 on the team."],"caveat":"Track results are times, not counts, so they cannot be lined up with soccer stats."}',
 ].join("\n");
 
 const OUTPUT_SCHEMA = {
@@ -148,7 +152,10 @@ export function validateJudgment(raw: string, table: PreparedTable): JudgmentOut
   const allowed = collectNumbers(table);
   const text = [out.verdict, ...out.evidence, out.caveat].join(" ");
   if (text.length > 900) return null;
-  return numbersAppearIn(text, allowed) ? out : null;
+  if (!numbersAppearIn(text, allowed)) return null;
+  // Legal audit T1.21: safety net in case the model skipped the "stats tracked" phrase.
+  out.verdict = ensureTrackedPhrase(out.verdict);
+  return out;
 }
 
 // ------------------------------------------------------------- flow
@@ -233,8 +240,14 @@ export async function answerJudgment(p: Parsed, question: string, deps: Deps, ip
   let cacheKey: string;
   let primaryTeamId: string;
 
+  if (p.athletes.length === 1 && p.ambiguousAthletes.length > 1) {
+    const r = await resolveAmbiguousPartner(p, index);
+    if (r && "ask" in r) return r.ask;
+    if (r) p = { ...p, athletes: r.athletes, ambiguousAthletes: [] };
+  }
+
   if (p.athletes.length >= 2) {
-    // time-and-mark sports (track, cross country, swimming) and mixed pairs are answered in code, no model call
+    // time-and-mark sports (track, cross country) and mixed pairs are answered in code, no model call
     const picked = await pickTeamPair(p.athletes[0]!, p.athletes[1]!, index);
     if (picked && needsNonFlat(picked[0], picked[1])) {
       const [tx, ty] = picked;

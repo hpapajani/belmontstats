@@ -102,6 +102,13 @@ export class RenderError extends AppError {
   }
 }
 
+/** Live tracking: the crew's session cookie is missing or expired. The phone keeps its queue and asks for the code again (401). */
+export class SessionExpiredError extends AppError {
+  constructor() {
+    super("Crew session missing or expired", 401, "Your session ended. Enter the access code again to send your plays.");
+  }
+}
+
 export class InvalidAdminSecretError extends AppError {
   constructor() {
     super("Admin secret did not match", 401, "Incorrect password");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
-import { OPTIONS } from "@/app/api/telemetry/view/route";
+import * as route from "@/app/api/telemetry/view/route";
 
 describe("Telemetry View API & Privacy Hashing", () => {
   it("generates privacy-safe, non-reversible SHA-256 hashes", () => {
@@ -23,11 +23,10 @@ describe("Telemetry View API & Privacy Hashing", () => {
     expect(hash1).not.toContain("Mozilla");
   });
 
-  it("handles OPTIONS request with CORS preflight headers", async () => {
-    const response = await OPTIONS();
-    expect(response.status).toBe(204);
-    expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
-    expect(response.headers.get("Access-Control-Allow-Methods")).toContain("POST");
+  it("no longer allows cross-site requests (no OPTIONS handler)", () => {
+    // The old OPTIONS handler sent "Access-Control-Allow-Origin: *", letting any
+    // website send fake page views. Without it, browsers block other sites.
+    expect("OPTIONS" in route).toBe(false);
   });
 
   it("classifies telemetry paths correctly", () => {

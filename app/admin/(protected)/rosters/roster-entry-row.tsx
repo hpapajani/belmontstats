@@ -71,6 +71,31 @@ export function RosterEntryRow({
     }
   }
 
+  /** T1.6: flips the athlete's "hidden from public site" switch (saved immediately, no Save button). */
+  async function handleToggleHidden() {
+    setError(null);
+    setPending(true);
+    try {
+      const response = await fetch(
+        `/api/admin/rosters/${teamId}/${entry.athleteId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isHidden: !entry.isHidden }),
+        },
+      );
+      const body = await response.json();
+      if (!response.ok) {
+        throw new Error(body.message ?? "Something went wrong");
+      }
+      router.refresh(); // reload the list so the badge and button update
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setPending(false);
+    }
+  }
+
   async function handleRemove() {
     setError(null);
     setPending(true);
@@ -188,6 +213,11 @@ export function RosterEntryRow({
         <span className="font-semibold text-navy">
           {entry.firstName} {entry.lastName}
         </span>
+        {entry.isHidden && (
+          <span className="ml-2 rounded bg-maroon px-1.5 py-0.5 text-[0.6875rem] font-semibold text-white">
+            Hidden from public
+          </span>
+        )}
         <span className="ml-2 text-gray-500">
           {entry.isAlumnus ? "Alumnus" : `Grade ${entry.grade ?? "—"}`}
           {entry.jerseyNumber !== null ? ` · #${entry.jerseyNumber}` : ""}
@@ -200,6 +230,14 @@ export function RosterEntryRow({
           className={SMALL_BUTTON}
         >
           Edit
+        </button>
+        <button
+          type="button"
+          onClick={handleToggleHidden}
+          disabled={pending}
+          className={SMALL_BUTTON}
+        >
+          {entry.isHidden ? "Show on public site" : "Hide from public site"}
         </button>
         <button
           type="button"

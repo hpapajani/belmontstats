@@ -15,6 +15,7 @@ import {
 import { EditGameButton } from "@/components/edit-game-button";
 import { SportIconBadge } from "@/components/sport-icon-badge";
 import { HeroSlideshow } from "@/components/hero-slideshow";
+import { CoverageNote } from "@/components/coverage-note";
 import {
   RecentResultsStrip,
   type RecentResultItem,
@@ -154,7 +155,7 @@ export default async function HomePage() {
               <Link
                 key={q}
                 href={`/search?q=${encodeURIComponent(q)}`}
-                className="search-orbit search-orbit-subtle relative flex h-11 w-full items-center rounded-search border border-transparent bg-raise/75 pr-14 pl-5 text-base text-fg shadow-[0_0_14px_rgba(40,85,155,0.45)] transition-shadow duration-500 hover:shadow-[0_0_28px_rgba(40,85,155,0.65)] focus-visible:border-[#28559b] focus-visible:ring-2 focus-visible:ring-[#28559b] focus-visible:outline-none"
+                className="press search-orbit search-orbit-subtle relative flex h-11 w-full items-center rounded-search border border-transparent bg-raise/75 pr-14 pl-5 text-base text-fg shadow-[0_0_14px_rgba(40,85,155,0.45)] transition-shadow duration-500 ease-in-out hover:shadow-[0_0_28px_rgba(40,85,155,0.65)] focus-visible:border-[#28559b] focus-visible:ring-2 focus-visible:ring-[#28559b] focus-visible:outline-none"
               >
                 <span className="min-w-0 truncate">{q}</span>
                 <span
@@ -170,6 +171,8 @@ export default async function HomePage() {
       </section>
 
       <RecentResultsStrip results={recentResults} />
+      {/* Legal audit T1.18 (F27): stats here cover only recorded games. */}
+      <CoverageNote className="px-1" />
 
       <div className="grid items-start gap-3.5 min-[820px]:grid-cols-2">
         {activeTeams.length > 0 && (
