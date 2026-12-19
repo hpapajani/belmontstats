@@ -33,5 +33,6 @@ export * from "./stats/wrestling";
 export * from "./page-view";
 export * from "./search-fallthrough-log";
 export * from "./athlete-nickname";
+export * from "./merge-log";
 export * from "./hero-slide";
 export * from "./site-page";

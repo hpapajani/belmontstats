@@ -238,6 +238,19 @@
   z-index: -2;
 }
 
+/* Athlete profile banner: the admin crops ONE photo twice, so phones get their own crop (--band-m)
+   and screens 640px and wider get the wide crop (--band-d). Set inline on the element. */
+.athlete-band {
+  background-image: var(--band-m);
+  background-size: cover;
+  background-position: center;
+}
+@media (min-width: 640px) {
+  .athlete-band {
+    background-image: var(--band-d);
+  }
+}
+
 /* Tab pill that peeks out under a hovered tab, like the StatMuse band tabs. */
 .band-tab {
   display: flex;

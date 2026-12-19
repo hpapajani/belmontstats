@@ -15,6 +15,8 @@ export async function seedGame(options: {
   opponent?: string;
   date?: string;
   seasonType?: "fall" | "winter" | "spring";
+  /** Marks the crew code as issued (sets pinIssuedAt), as the admin "Get crew code" button would. */
+  codeIssued?: boolean;
 }): Promise<{ gameId: string; teamId: string; pin: string }> {
   const pin = options.pin ?? "123456";
   let teamId = options.teamId;
@@ -47,6 +49,7 @@ export async function seedGame(options: {
       homeAway: "home",
       pinHash: hashPin(pin),
       pinRevoked: options.pinRevoked ?? false,
+      pinIssuedAt: options.codeIssued ? new Date() : null,
       gameStatus: options.gameStatus ?? "scheduled",
     })
     .returning();

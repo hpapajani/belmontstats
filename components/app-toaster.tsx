@@ -37,6 +37,8 @@ export function AppToaster() {
       richColors
       closeButton
       mobileOffset={16}
+      // Make the Undo button a proper 44px tap target (DESIGN.md "Phone floor"). `!` beats Sonner's own styles.
+      toastOptions={{ classNames: { actionButton: "!min-h-11 !px-4 !text-[15px]" } }}
     />
   );
 }

@@ -17,6 +17,7 @@ import {
   gameStatVolleyball,
   gameStatWrestling,
   heroSlide,
+  mergeLog,
   rateLimitBucket,
   syncRun,
   rosterEntry,
@@ -30,6 +31,7 @@ import {
 export async function resetDb(): Promise<void> {
   await db.transaction(async (tx) => {
     await tx.delete(contributionRecord);
+    await tx.delete(mergeLog);
     await tx.delete(gameEvent);
     await tx.delete(gameStatBasketball);
     await tx.delete(gameStatInvasion);

@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { athlete, game, rosterEntry, season, team } from "@/schema";
+import { athlete, athleteNickname, game, rosterEntry, season, team } from "@/schema";
+import { asc } from "drizzle-orm";
 import { gameStatCrossCountry } from "@/schema/stats/cross-country";
 import { gameStatDiamond } from "@/schema/stats/diamond";
 import { gameStatInvasion } from "@/schema/stats/invasion";
@@ -73,6 +74,12 @@ export interface AthleteSeasonRollup {
   athleteId: string;
   firstName: string;
   lastName: string;
+  /** Admin-uploaded photos (null = none: the page shows the silhouette / default banner). */
+  avatarUrl?: string | null;
+  bannerDesktopUrl?: string | null;
+  bannerMobileUrl?: string | null;
+  /** Shown under the name. */
+  nicknames?: string[];
   teams: TeamRollup[];
   gamesPlayed: number;
   gamesRecorded: number;
@@ -107,7 +114,15 @@ export function sumFlatRows(
 
 /** Pure: combines this athlete's per-team rollups into overall X-of-Y totals (US3 Acceptance Scenarios 1-3). */
 export function buildAthleteSeasonRollup(
-  athleteInfo: { athleteId: string; firstName: string; lastName: string },
+  athleteInfo: {
+    athleteId: string;
+    firstName: string;
+    lastName: string;
+    avatarUrl?: string | null;
+    bannerDesktopUrl?: string | null;
+    bannerMobileUrl?: string | null;
+    nicknames?: string[];
+  },
   teams: TeamRollup[],
 ): AthleteSeasonRollup {
   return {
@@ -547,7 +562,31 @@ export async function getAthleteSeasonRollup(
       athleteId,
       firstName: athleteRow.firstName,
       lastName: athleteRow.lastName,
+      avatarUrl: athleteRow.avatarUrl,
+      bannerDesktopUrl: athleteRow.bannerDesktopUrl,
+      bannerMobileUrl: athleteRow.bannerMobileUrl,
+      nicknames: await getNicknames(athleteId),
     },
     teams,
   );
+}
+
+/**
+ * An athlete's nicknames, in the admin's order. If the nickname table has not been created in the
+ * database yet (see scripts/sql/2026-12-athlete-merge-tables.sql), this returns no nicknames instead of
+ * breaking the whole public athlete page. Postgres error 42P01 means "table does not exist".
+ */
+async function getNicknames(athleteId: string): Promise<string[]> {
+  try {
+    const rows = await db
+      .select({ nickname: athleteNickname.nickname })
+      .from(athleteNickname)
+      .where(eq(athleteNickname.athleteId, athleteId))
+      .orderBy(asc(athleteNickname.position));
+    return rows.map((r) => r.nickname);
+  } catch (error) {
+    const code = (error as { code?: string; cause?: { code?: string } })?.code ?? (error as { cause?: { code?: string } })?.cause?.code;
+    if (code === "42P01") return [];
+    throw error;
+  }
 }

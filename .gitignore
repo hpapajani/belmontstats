@@ -44,3 +44,5 @@ next-env.d.ts
 # Claude Code skills (gstack and any skills of yours) - kept out of version control.
 .claude/skills/
 .claude/skills/gstack/
+.vercel
+.env*

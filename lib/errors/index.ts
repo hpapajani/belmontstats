@@ -173,6 +173,38 @@ export class InvalidClassYearError extends AppError {
   }
 }
 
+/** Athlete merge: the request itself is wrong (same athlete twice, bad choice, unknown column...). */
+export class InvalidMergeError extends AppError {
+  constructor(detail: string) {
+    super(`Invalid merge: ${detail}`, 400, detail);
+  }
+}
+
+/** Athlete merge: both athletes have stats for the same game and no choice was given for it. */
+export class MergeConflictsUnresolvedError extends AppError {
+  constructor(count: number) {
+    super(
+      `${count} game conflict(s) have no resolution`,
+      409,
+      `Choose what to keep for ${count} ${count === 1 ? "game" : "games"} before merging`,
+    );
+  }
+}
+
+/** Undo is refused when it could overwrite later work (see undoMerge in lib/db/athlete-merge.ts). */
+export class UndoBlockedError extends AppError {
+  constructor(reason: string) {
+    super(`Undo blocked: ${reason}`, 409, reason);
+  }
+}
+
+/** A photo upload that is the wrong type or too large. */
+export class InvalidImageError extends AppError {
+  constructor(detail: string) {
+    super(`Invalid image: ${detail}`, 400, detail);
+  }
+}
+
 export class InvalidSportError extends AppError {
   constructor() {
     super(

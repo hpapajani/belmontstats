@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import type { AdminRosterEntry } from "@/lib/db/roster-admin";
 import { undoToast } from "@/components/admin/undo-toast";
 
@@ -257,6 +258,10 @@ export function RosterEntryRow({
         >
           Edit
         </button>
+        {/* Full athlete page: photos, nicknames, public-profile preview, merge. */}
+        <Link href={`/admin/athletes/${entry.athleteId}`} className={`${SMALL_BUTTON} inline-flex items-center`}>
+          Profile
+        </Link>
         <button
           type="button"
           onClick={handleToggleHidden}

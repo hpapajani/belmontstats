@@ -3,6 +3,9 @@ import crypto from "node:crypto";
 import { resetDb } from "../helpers/db";
 import { seedGame } from "../helpers/seed";
 
+/** Today's date as YYYY-MM-DD. The Games page lists today's games in its first group, so seeded games use it. */
+const TODAY = new Date().toISOString().slice(0, 10);
+
 function buildSessionCookieValue(): string {
   const issuedAt = Date.now().toString();
   const signature = crypto
@@ -32,24 +35,22 @@ test.describe("Admin games — new game creation", () => {
       sport: "soccer",
       gender: "boys",
       opponent: "Existing Opponent",
+      date: TODAY,
     });
 
     await page.goto("/admin/games");
-    await page.getByRole("button", { name: "New Game" }).click();
-    // Scoped to the New Game dialog — an existing game's (closed)
-    // GameEditPanel dialog is always present in the DOM too, and its own
-    // Opponent/Date fields still count toward strict-mode locator
-    // resolution even while closed.
-    const newGameDialog = page
-      .locator("dialog")
-      .filter({ hasText: "New Game" });
-    await newGameDialog.getByLabel("Opponent").fill("Brand New Rivals");
-    await newGameDialog.getByLabel("Date").fill("2026-10-15");
-    await newGameDialog.getByRole("button", { name: "Create" }).click();
+    await page.getByRole("button", { name: "Add game" }).click();
+    // The open pop-up only (every game row also has a closed edit pop-up in the page).
+    const addDialog = page.locator("dialog[open]");
+    await addDialog.getByLabel("Team").selectOption({ index: 1 });
+    await addDialog.getByLabel("Opponent").fill("Brand New Rivals");
+    await addDialog.getByLabel("Date").fill(TODAY);
+    await addDialog.getByRole("button", { name: "Add game" }).click();
 
-    await expect(page.getByText(/Access code:/)).toBeVisible();
+    // A new game shows its crew code straight away.
+    await expect(page.getByRole("heading", { name: /Crew code/ })).toBeVisible();
     await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByText(/vs Brand New Rivals/)).toBeVisible();
+    await expect(page.getByText(/vs Brand New Rivals/).first()).toBeVisible();
   });
 
   test("attempting an exact duplicate is rejected", async ({ page }) => {
@@ -57,19 +58,18 @@ test.describe("Admin games — new game creation", () => {
       sport: "soccer",
       gender: "boys",
       opponent: "Weston",
-      date: "2026-10-01",
+      date: TODAY,
     });
 
     await page.goto("/admin/games");
-    await page.getByRole("button", { name: "New Game" }).click();
-    const newGameDialog = page
-      .locator("dialog")
-      .filter({ hasText: "New Game" });
-    await newGameDialog.getByLabel("Opponent").fill("Weston");
-    await newGameDialog.getByLabel("Date").fill("2026-10-01");
-    await newGameDialog.getByRole("button", { name: "Create" }).click();
+    await page.getByRole("button", { name: "Add game" }).click();
+    const addDialog = page.locator("dialog[open]");
+    await addDialog.getByLabel("Team").selectOption({ index: 1 });
+    await addDialog.getByLabel("Opponent").fill("Weston");
+    await addDialog.getByLabel("Date").fill(TODAY);
+    await addDialog.getByRole("button", { name: "Add game" }).click();
 
-    await expect(newGameDialog.getByRole("alert")).toBeVisible();
-    await expect(page.getByText(/Access code:/)).not.toBeVisible();
+    await expect(addDialog.getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Crew code/ })).not.toBeVisible();
   });
 });

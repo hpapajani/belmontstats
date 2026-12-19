@@ -72,12 +72,12 @@ export interface ExistingProfile {
 const NAME_MATCH_MAX_DISTANCE = 2;
 const MAX_CONSISTENT_EVENT_TYPES = 6;
 
-function normalizeName(name: string): string {
+export function normalizeName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
 /** Standard DP Levenshtein edit distance. */
-function levenshteinDistance(a: string, b: string): number {
+export function levenshteinDistance(a: string, b: string): number {
   const rows = a.length + 1;
   const cols = b.length + 1;
   const d: number[][] = Array.from({ length: rows }, () =>
