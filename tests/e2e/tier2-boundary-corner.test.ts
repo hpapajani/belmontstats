@@ -178,13 +178,14 @@ describe("Tier 2 Focus Area 3 — Missing Photo Fallbacks", () => {
     expect(banner).toContain("DEFAULT_BANNER_IMAGE");
   });
 
-  it("handles sports with no configured hero images safely in HeroSlideshow", () => {
+  it("handles an empty slide list safely in HeroSlideshow", () => {
     const heroSlideshowContent = fs.readFileSync(
       path.join(projectRoot, "components/hero-slideshow.tsx"),
       "utf-8",
     );
-    expect(heroSlideshowContent).toContain("DEFAULT_HERO_IMAGES");
-    expect(heroSlideshowContent).toContain("images && images.length > 0");
+    // With no slides the band is a plain navy-to-maroon banner instead of crashing (design review Q. 6).
+    expect(heroSlideshowContent).toContain("slides[index] ?? slides[0]");
+    expect(heroSlideshowContent).toContain("from-navy to-maroon");
   });
 
   it("provides SportIconBadge vector glyph rendering with gender classes", () => {

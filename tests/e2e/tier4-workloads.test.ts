@@ -38,10 +38,9 @@ describe("Tier 4 Workload 1 — Student-Fan Browsing Workflow", () => {
   });
 
   it("Step 2: Fan navigates to About page to inspect stats crew operations and project version", () => {
-    const aboutContent = fs.readFileSync(
-      path.join(projectRoot, "app/(public)/about/page.tsx"),
-      "utf-8",
-    );
+    const aboutContent = ["app/(public)/about/page.tsx", "lib/db/site-content.ts"]
+      .map((rel) => fs.readFileSync(path.join(projectRoot, rel), "utf-8"))
+      .join("\n"); // the default About text now lives in site-content.ts
 
     // Authentic humanized operations copy
     expect(aboutContent).toContain("Student managers and volunteer crews track game actions");

@@ -2,25 +2,34 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { schoolConfig } from "@/config/school.config";
+import { EditPencilLink } from "@/components/edit-pencil-link";
+import { getAboutPage } from "@/lib/db/site-content";
+import { AboutBody } from "@/lib/markdown/about-page";
 
 export const metadata: Metadata = {
   title: "About",
   description: `Volunteer stats crew operations, scraper sync details, and project history for Belmont Stats.`,
 };
 
-export default function AboutPage() {
+// The text comes from the database (edited at /admin/site/about). Saving revalidates this page at once; 5 minutes is the backstop.
+export const revalidate = 300;
+
+export default async function AboutPage() {
+  const about = await getAboutPage();
   return (
     <main className="grid gap-3.5">
       <section className="photo-band min-h-[180px] sm:min-h-[200px]">
+        <EditPencilLink href="/admin/site/about" label="Edit the About page" />
         <div className="flex min-h-[inherit] flex-col justify-end gap-3 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-6">
           <div className="min-w-0">
             <h1 className="text-[clamp(1.75rem,5vw,2.25rem)] leading-[1.05] font-bold tracking-tight">
-              About Belmont Stats
+              {about.title}
             </h1>
-            <p className="mt-1.5 max-w-[46ch] text-[0.9375rem] text-team-2">
-              Schedules, box scores, rosters, and career numbers for Belmont
-              High School varsity sports.
-            </p>
+            {about.subtitle ? (
+              <p className="mt-1.5 max-w-[46ch] text-[0.9375rem] text-team-2">
+                {about.subtitle}
+              </p>
+            ) : null}
           </div>
           <div className="flex shrink-0 items-center text-white">
             <Logo size={44} />
@@ -35,58 +44,11 @@ export default function AboutPage() {
         >
           Back to Home
         </Link>
-        <span className="text-sm text-muted">Release 1.3 alpha</span>
+        {about.versionLabel ? <span className="text-sm text-muted">{about.versionLabel}</span> : null}
       </div>
 
-      <section className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-        <div className="min-w-0 rounded-panel bg-panel p-4">
-          <h2 className="text-[1.0625rem] font-bold">Student stats crew</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Student managers and volunteer crews track game actions from the
-            sideline. For soccer, field hockey, and lacrosse, crews chart goals,
-            assists, shots on target, saves, and disciplinary cards.
-          </p>
-        </div>
-
-        <div className="min-w-0 rounded-panel bg-panel p-4">
-          <h2 className="text-[1.0625rem] font-bold">Scraper syncs</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Game schedules and final scores sync with public sources,
-            including MaxPreps and Athletic.net, to confirm match slates, meet dates,
-            and dual-meet track outcomes.
-          </p>
-        </div>
-
-        <div className="min-w-0 rounded-panel bg-panel p-4">
-          <h2 className="text-[1.0625rem] font-bold">Project history</h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted">
-            Belmont Stats started in September 2026 to give Marauder athletes,
-            parents, and alumni a single clean record of varsity athletics
-            across fall, winter, and spring seasons.
-          </p>
-        </div>
-      </section>
-
-      <section className="rounded-panel bg-panel p-4 sm:p-5">
-        <h2 className="text-[1.0625rem] font-bold">How stat collection works</h2>
-        <div className="mt-3 max-w-[70ch] space-y-3 text-sm leading-relaxed text-muted">
-          <p>
-            During home games and selected away contests, student crew members
-            record game actions with paper charts and handheld stat sheets. After
-            the final whistle, designated crew members use game-specific PINs to
-            submit line scores and individual totals into the system.
-          </p>
-          <p>
-            Each sport family uses an interface tailored to its scoring flow:
-            pitch shot charts for soccer, inning scorecards for baseball and softball,
-            set tallies for volleyball, and match flight results for tennis.
-          </p>
-          <p>
-            Track and field distance marks and times round to two decimal places to match official league measurements.
-            Dual-meet team scores are recorded to reflect complete win and loss standings.
-          </p>
-        </div>
-      </section>
+      {/* The editable part: cards from tables, panels from text (see lib/markdown/about-model.ts). */}
+      <AboutBody body={about.body} />
 
       <section className="rounded-panel bg-panel p-4 text-sm text-muted sm:p-5">
         <h2 className="text-[1.0625rem] font-bold text-fg">

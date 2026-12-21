@@ -48,5 +48,14 @@ Field mistakes inline. Finished actions as toasts (with Undo if reversible). Ong
 ## Phone floor
 Laptop-first. Still: tap targets at least 44px, rows wrap, edit boxes stack, no sideways scrolling at 375px.
 
+## Public content editors (team heroes, homepage carousel, About page)
+Plan: `design_plans/SITE_CONTENT_EDITORS_PLAN.md`.
+- **Pencil pattern:** an admin-only pencil in the top-right corner of a public page (`components/edit-pencil-link.tsx`) opens that page's admin editor. Visitors never see it, and public pages show no edit state or inheritance label, even to an admin.
+- **Crop shapes:** team heroes and carousel slides use desktop 16:5 (1600x500) and phone 3:2 (1000x667). Athlete banners use 16:5 and 2:1. One shared cropper: `components/admin/banner-cropper.tsx`.
+- **Save:** you stay in the editor. The toast says "Saved. View on site" (`components/admin/saved-toast.ts`). The one main action per screen is maroon.
+- **Team hero:** one per season; a season without one borrows the nearest other season's. The status line ("Not set. Showing the 2025 background") appears only inside the editor.
+- **Carousel:** Move up / Move down buttons (no drag and drop). Remove is at once with a 6-second Undo; the photo file is erased after the Undo window. Description (alt text) is optional; empty means decorative. With zero slides the homepage hero is a plain navy-to-maroon banner.
+- **About page markdown** (`lib/markdown/about-model.ts`): every table cell is one card, header row included (a 3-column header-only table is 3 cards in 1 row). `**Bold**` at the start of a cell is the card title. A short or empty cell never makes a blank card; the filled cards share the row equally. Text outside tables is one panel per run of text; a line with only `---` starts a new panel. Raw HTML is never run and images are not allowed. The About editor is desktop only. The community disclaimer is fixed in code below the editable content.
+
 ## Glossary
 Match names (was Backfill Review) · Update schedules (was Schedule Scan) · Turn off code · Replace code · Needs stats · Score only · No results yet · Imported · Stats in · Add game.

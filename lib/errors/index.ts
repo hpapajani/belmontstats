@@ -205,6 +205,13 @@ export class InvalidImageError extends AppError {
   }
 }
 
+/** Admin-typed text (About page, alt text) that is empty or too long. The message names the field. */
+export class InvalidContentError extends AppError {
+  constructor(detail: string) {
+    super(`Invalid content: ${detail}`, 400, detail);
+  }
+}
+
 export class InvalidSportError extends AppError {
   constructor() {
     super(

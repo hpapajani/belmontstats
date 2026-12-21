@@ -71,7 +71,8 @@ describe("Tier 1 Feature 7 — Lively Home Page", () => {
 
   it("integrates HeroSlideshow with schoolConfig.heroImages", () => {
     const content = fs.readFileSync(homePath, "utf-8");
-    expect(content).toContain("<HeroSlideshow images={schoolConfig.heroImages} />");
+    expect(content).toContain("<HeroSlideshow slides={heroSlides} />");
+    expect(content).toContain("schoolConfig.heroImages"); // fallback if the slide list cannot be read
     expect(schoolConfig.heroImages.length).toBeGreaterThan(0);
   });
 
@@ -125,10 +126,9 @@ describe("Tier 1 Feature 8 — Documentation Version Renaming", () => {
   });
 
   it("displays Release 1.3 alpha in user-facing UI badges", () => {
-    const aboutContent = fs.readFileSync(
-      path.join(projectRoot, "app/(public)/about/page.tsx"),
-      "utf-8",
-    );
+    const aboutContent = ["app/(public)/about/page.tsx", "lib/db/site-content.ts"]
+      .map((rel) => fs.readFileSync(path.join(projectRoot, rel), "utf-8"))
+      .join("\n"); // the default About text now lives in site-content.ts
     expect(aboutContent).toContain("Release 1.3 alpha");
   });
 

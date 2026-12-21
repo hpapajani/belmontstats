@@ -16,11 +16,16 @@ export interface Crop {
 export const DESKTOP_ASPECT = 16 / 5;
 export const PHONE_ASPECT = 2 / 1;
 export const AVATAR_ASPECT = 1;
+/** Team heroes and homepage carousel slides: wide on desktop, a taller 3:2 frame on phones (those banners are taller). */
+export const HERO_DESKTOP_ASPECT = 16 / 5;
+export const HERO_PHONE_ASPECT = 3 / 2;
 
 /** Output sizes in pixels (what actually gets uploaded). */
 export const DESKTOP_SIZE = { width: 1600, height: 500 } as const;
 export const PHONE_SIZE = { width: 1000, height: 500 } as const;
 export const AVATAR_SIZE = { width: 400, height: 400 } as const;
+export const HERO_DESKTOP_SIZE = { width: 1600, height: 500 } as const;
+export const HERO_PHONE_SIZE = { width: 1000, height: 667 } as const;
 
 /** Frame width and height IN PHOTO PIXELS for a crop. */
 export function frameSize(photoW: number, photoH: number, aspect: number, zoom: number): [number, number] {

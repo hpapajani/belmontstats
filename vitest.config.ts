@@ -11,6 +11,8 @@ if (fs.existsSync(envPath)) {
 }
 
 export default defineConfig({
+  // tsconfig keeps JSX untouched for Next.js; tell vitest to compile it itself so tests can import .tsx components.
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     environment: "node",
     // The router-era search tests exercise the router design. The default design is Gemini-only,

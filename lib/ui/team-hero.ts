@@ -79,9 +79,9 @@ export function resolveTeamHero(
   };
 }
 
-/** Editor label: "Not set; set to 2026 background" (null when the team has its own image). */
+/** Editor label: "Not set. Showing the 2026 background" (null when the team has its own image). */
 export function describeInheritedHero(hero: ResolvedTeamHero): string | null {
   if (hero.source === "own") return null;
-  if (hero.source === "default") return "Not set; set to default background";
-  return `Not set; set to ${hero.sourceSeasonLabel} background`;
+  if (hero.source === "default") return "Not set. Showing the default background";
+  return `Not set. Showing the ${hero.sourceSeasonLabel} background`;
 }
