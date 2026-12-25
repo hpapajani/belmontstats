@@ -2,12 +2,12 @@
  * One-time seed script (T077, `docs/v2/v2-ceo-review.md` "Slice 3
  * sequencing gap" finding): inserts 2025-26-scoped Season/Team rows for
  * every backfill-target sport/gender combination, across all three
- * historical sources (MaxPreps, MileSplit, SwimCloud). T006's
+ * historical sources (MaxPreps, Athletic.net; SwimCloud was removed 2026-12-12). T006's
  * `seed-season-teams.ts` seeded *current*-season rows only — the
  * historical backfill scripts (Phases 9-11) need their own, separate
  * 2025-26 Team rows to attach games to, since a Team belongs to exactly
  * one Season. Broadened during `/speckit-plan`'s re-run to cover all 3
- * sources in one script, so US6 (MileSplit) and US9 (SwimCloud) don't
+ * sources in one script, so US6 (Athletic.net) and US9 (SwimCloud) don't
  * need their own duplicate seeding tasks. Idempotent: re-running skips
  * any (sport, gender, seasonType) combination that already has a Team.
  *
@@ -53,14 +53,12 @@ const ASSIGNMENTS: TeamAssignment[] = [
   { sport: "soccer", gender: "boys", seasonType: "fall" },
   { sport: "soccer", gender: "girls", seasonType: "fall" },
   { sport: "volleyball", gender: "girls", seasonType: "fall" },
-  { sport: "swimming", gender: "girls", seasonType: "fall" },
   { sport: "field_hockey", gender: "girls", seasonType: "fall" },
   // Winter
   { sport: "ice_hockey", gender: "boys", seasonType: "winter" },
   { sport: "ice_hockey", gender: "girls", seasonType: "winter" },
   { sport: "track", gender: "boys", seasonType: "winter" },
   { sport: "track", gender: "girls", seasonType: "winter" },
-  { sport: "swimming", gender: "boys", seasonType: "winter" },
   { sport: "basketball", gender: "boys", seasonType: "winter" },
   { sport: "basketball", gender: "girls", seasonType: "winter" },
   // Spring

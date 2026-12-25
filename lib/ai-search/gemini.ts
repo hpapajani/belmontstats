@@ -22,6 +22,13 @@ function requireApiKey(): string {
   return apiKey;
 }
 
+/** Builds the "unavailable" error and keeps the original error as `cause` (callers use it to spot a 429). */
+function unavailable(cause: unknown): AISearchUnavailableError {
+  const err = new AISearchUnavailableError();
+  (err as Error).cause = cause;
+  return err;
+}
+
 let client: GoogleGenAI | undefined;
 
 function getClient(): GoogleGenAI {
@@ -124,7 +131,7 @@ export async function askGeminiWithInteraction(
       params.previous_interaction_id = previousInteractionId;
     }
     interaction = await model.interactions.create(params);
-  } catch {
+  } catch (firstError) {
     // If a multi-turn previous interaction ID expired or failed, retry fresh without it
     if (previousInteractionId) {
       try {
@@ -134,11 +141,11 @@ export async function askGeminiWithInteraction(
           system_instruction: systemInstruction,
           tools,
         });
-      } catch {
-        throw new AISearchUnavailableError();
+      } catch (retryError) {
+        throw unavailable(retryError);
       }
     } else {
-      throw new AISearchUnavailableError();
+      throw unavailable(firstError);
     }
   }
 
@@ -175,12 +182,12 @@ export async function askGeminiWithInteraction(
         system_instruction: systemInstruction,
         tools,
       });
-    } catch {
-      throw new AISearchUnavailableError();
+    } catch (roundError) {
+      throw unavailable(roundError);
     }
   }
 
-  throw new AISearchUnavailableError();
+  throw unavailable(new Error("Gemini kept calling tools without answering"));
 }
 
 /**

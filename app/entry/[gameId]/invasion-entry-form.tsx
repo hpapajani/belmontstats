@@ -297,7 +297,11 @@ export function InvasionEntryForm({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0">
+      {/* Desktop (lg: = 1024px and wider): this form is a column that fills the rest of the
+          screen. The name box, team tally, and Submit button keep their natural height; only the
+          athlete list in the middle (flex-1 + overflow-y-auto) scrolls, so the page itself never does.
+          On phones the lg: classes do nothing and everything stacks and scrolls as before. */}
       {/* Draft Restored Banner */}
       {draftRestored && (
         <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs text-blue-800">
@@ -315,9 +319,9 @@ export function InvasionEntryForm({
         </div>
       )}
 
-      {/* Contributor Name Input */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <label htmlFor="contributorNameInput" className="block text-xs font-semibold text-slate-700">
+      {/* Contributor Name Input (desktop: label and box on one row to save height) */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs lg:flex lg:items-center lg:gap-3 lg:py-2.5">
+        <label htmlFor="contributorNameInput" className="block text-xs font-semibold text-slate-700 lg:shrink-0">
           Your Name or Initials <span className="text-red-500">*</span>
         </label>
         <input
@@ -327,12 +331,12 @@ export function InvasionEntryForm({
           onChange={(e) => onContributorNameChange(e.target.value)}
           placeholder="e.g. Coach Smith, Scorekeeper JD"
           required
-          className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-navy outline-none focus:border-maroon focus:bg-white focus:ring-1 focus:ring-maroon"
+          className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-navy lg:mt-0 lg:py-1.5 outline-none focus:border-maroon focus:bg-white focus:ring-1 focus:ring-maroon"
         />
       </div>
 
       {/* Sticky Team Auto-Tally Summary Strip & Progress */}
-      <div className="sticky top-2 z-20 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-md backdrop-blur-md">
+      <div className="sticky top-2 z-20 rounded-2xl border border-slate-200 bg-white/95 p-4 shadow-md backdrop-blur-md lg:px-4 lg:py-3">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
           <div className="flex items-center gap-2">
             <Flame className="h-4 w-4 text-maroon" />
@@ -346,7 +350,7 @@ export function InvasionEntryForm({
             </span>
             <div className="h-2 w-20 overflow-hidden rounded-full bg-slate-100">
               <div
-                className="h-full bg-emerald-500 transition-all duration-300"
+                className="h-full bg-emerald-500 transition-[width] duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -396,7 +400,7 @@ export function InvasionEntryForm({
         <button
           type="button"
           onClick={() => setActiveTab("numeric")}
-          className={`flex-1 border-b-2 py-3 text-center text-xs font-bold tracking-wider uppercase transition ${
+          className={`flex-1 border-b-2 py-3 text-center lg:py-2 text-xs font-bold tracking-wider uppercase transition ${
             activeTab === "numeric"
               ? "border-maroon text-maroon"
               : "border-transparent text-slate-500 hover:text-slate-800"
@@ -407,7 +411,7 @@ export function InvasionEntryForm({
         <button
           type="button"
           onClick={() => setActiveTab("shotChart")}
-          className={`flex-1 border-b-2 py-3 text-center text-xs font-bold tracking-wider uppercase transition ${
+          className={`flex-1 border-b-2 py-3 text-center lg:py-2 text-xs font-bold tracking-wider uppercase transition ${
             activeTab === "shotChart"
               ? "border-maroon text-maroon"
               : "border-transparent text-slate-500 hover:text-slate-800"
@@ -419,7 +423,8 @@ export function InvasionEntryForm({
 
       {/* Tab 1: Numeric Entry (Athlete Accordion Cards) */}
       {activeTab === "numeric" && (
-        <div className="space-y-3">
+        // Desktop: this tab is the part that scrolls (see the note at the top of this return).
+        <div className="space-y-3 lg:-mx-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-1 lg:pb-1">
           {/* Global Accordion Controls */}
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>Click athlete card to expand or edit</span>
@@ -452,7 +457,7 @@ export function InvasionEntryForm({
             return (
               <div
                 key={athlete.id}
-                className={`overflow-hidden rounded-2xl border transition-all ${
+                className={`overflow-hidden rounded-2xl border transition-[border-color,box-shadow,background-color] ${
                   isExpanded
                     ? "border-maroon bg-white shadow-md ring-1 ring-maroon/20"
                     : "border-slate-200 bg-white shadow-xs hover:border-slate-300"
@@ -462,7 +467,7 @@ export function InvasionEntryForm({
                 <button
                   type="button"
                   onClick={() => toggleExpanded(athlete.id)}
-                  className="flex w-full items-center justify-between p-4 text-left transition hover:bg-slate-50/50"
+                  className="flex w-full items-center justify-between p-4 text-left transition hover:bg-slate-50/50 lg:py-2.5"
                 >
                   <div className="flex items-center gap-3">
                     {/* Completion Status Circle */}
@@ -735,7 +740,7 @@ export function InvasionEntryForm({
 
           {/* Unattributed Bucket Pseudo-Row */}
           <div
-            className={`overflow-hidden rounded-2xl border-2 border-dashed transition-all ${
+            className={`overflow-hidden rounded-2xl border-2 border-dashed transition-[border-color,box-shadow,background-color] ${
               expandedAthletes["unattributed"]
                 ? "border-slate-400 bg-white shadow-md"
                 : "border-slate-300 bg-slate-50/70 hover:border-slate-400"
@@ -744,7 +749,7 @@ export function InvasionEntryForm({
             <button
               type="button"
               onClick={() => toggleExpanded("unattributed")}
-              className="flex w-full items-center justify-between p-4 text-left transition hover:bg-slate-100/50"
+              className="flex w-full items-center justify-between p-4 text-left transition hover:bg-slate-100/50 lg:py-2.5"
             >
               <div className="flex items-center gap-3">
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-slate-700">
@@ -819,25 +824,28 @@ export function InvasionEntryForm({
 
       {/* Tab 2: Shot Chart */}
       {activeTab === "shotChart" && (
-        <ShotChart
-          sport={sport}
-          roster={roster}
-          markers={markers}
-          onAddMarker={(m) => {
-            const newMarker: ShotMarker = {
-              ...m,
-              id: `shot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-              createdAt: Date.now(),
-            };
-            setMarkers((prev) => [...prev, newMarker]);
-          }}
-          onRemoveMarker={(id) => {
-            setMarkers((prev) => prev.filter((m) => m.id !== id));
-          }}
-          onClearAllMarkers={() => setMarkers([])}
-          activeShooterId={activeShooterId}
-          onSelectActiveShooter={setActiveShooterId}
-        />
+        // Desktop: the shot chart tab gets the same scrolling box as the numeric tab.
+        <div className="lg:-mx-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-1 lg:pb-1">
+          <ShotChart
+            sport={sport}
+            roster={roster}
+            markers={markers}
+            onAddMarker={(m) => {
+              const newMarker: ShotMarker = {
+                ...m,
+                id: `shot_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                createdAt: Date.now(),
+              };
+              setMarkers((prev) => [...prev, newMarker]);
+            }}
+            onRemoveMarker={(id) => {
+              setMarkers((prev) => prev.filter((m) => m.id !== id));
+            }}
+            onClearAllMarkers={() => setMarkers([])}
+            activeShooterId={activeShooterId}
+            onSelectActiveShooter={setActiveShooterId}
+          />
+        </div>
       )}
 
       {/* Validation & Server Error Display */}

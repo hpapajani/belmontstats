@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { athlete, game, team } from "@/schema";
 import { gameStatInvasion } from "@/schema/stats/invasion";
@@ -6,10 +6,9 @@ import { gameStatVolleyball } from "@/schema/stats/volleyball";
 import { gameStatDiamond } from "@/schema/stats/diamond";
 import { gameStatCrossCountry } from "@/schema/stats/cross-country";
 import { gameStatTrackField } from "@/schema/stats/track-field";
-import { gameStatSwimming } from "@/schema/stats/swimming";
 import { gameStatTennis } from "@/schema/stats/tennis";
 import { gameStatRugby } from "@/schema/stats/rugby";
-import { gameStatDiving } from "@/schema/stats/diving";
+import { gameStatBasketball } from "@/schema/stats/basketball";
 import {
   statShapeBySport,
   type Gender,
@@ -20,6 +19,7 @@ import {
   getEffectiveGameStatus,
   type GameStatus,
 } from "@/lib/game/effective-status";
+import { findPrs, formatEventName, type PrCandidate } from "@/lib/game/marks";
 
 export interface BoxScoreMeta {
   gameId: string;
@@ -85,6 +85,8 @@ export interface AthleteEvent {
   resultType?: "time" | "distance";
   resultValue: number;
   place: number | null;
+  /** True when this beat all of the athlete's earlier marks in the event (shown as a gold time). */
+  isPr?: boolean;
 }
 
 export interface EventAthleteStats extends AthleteName {
@@ -155,6 +157,26 @@ async function selectRugby(gameId: string): Promise<FlatAthleteStats[]> {
     .from(gameStatRugby)
     .innerJoin(athlete, eq(gameStatRugby.athleteId, athlete.id))
     .where(eq(gameStatRugby.gameId, gameId));
+}
+
+/** basketball: its own table, so the public box score can show points, rebounds, steals and so on. */
+async function selectBasketball(gameId: string): Promise<FlatAthleteStats[]> {
+  return db
+    .select({
+      athleteId: athlete.id,
+      firstName: athlete.firstName,
+      lastName: athlete.lastName,
+      points: gameStatBasketball.points,
+      rebounds: gameStatBasketball.rebounds,
+      assists: gameStatBasketball.assists,
+      steals: gameStatBasketball.steals,
+      blocks: gameStatBasketball.blocks,
+      turnovers: gameStatBasketball.turnovers,
+      fouls: gameStatBasketball.fouls,
+    })
+    .from(gameStatBasketball)
+    .innerJoin(athlete, eq(gameStatBasketball.athleteId, athlete.id))
+    .where(eq(gameStatBasketball.gameId, gameId));
 }
 
 async function selectCrossCountry(gameId: string): Promise<FlatAthleteStats[]> {
@@ -235,41 +257,76 @@ async function selectTrackField(gameId: string): Promise<EventAthleteStats[]> {
     .from(gameStatTrackField)
     .innerJoin(athlete, eq(gameStatTrackField.athleteId, athlete.id))
     .where(eq(gameStatTrackField.gameId, gameId));
-  return groupEvents(rows);
+  const grouped = groupEvents(rows);
+  await markPersonalRecords(gameId, grouped);
+  return grouped;
 }
 
-async function selectSwimming(gameId: string): Promise<EventAthleteStats[]> {
-  const rows = await db
-    .select({
-      athleteId: athlete.id,
-      firstName: athlete.firstName,
-      lastName: athlete.lastName,
-      eventName: gameStatSwimming.eventName,
-      resultValue: gameStatSwimming.timeSeconds,
-      place: gameStatSwimming.place,
-    })
-    .from(gameStatSwimming)
-    .innerJoin(athlete, eq(gameStatSwimming.athleteId, athlete.id))
-    .where(eq(gameStatSwimming.gameId, gameId));
-  // Always a time (unlike track, which mixes time/distance events) —
-  // synthesized since the column itself carries no resultType (FR-010).
-  return groupEvents(rows.map((r) => ({ ...r, resultType: "time" as const })));
-}
+/**
+ * Sets isPr on each event row: a PR is a mark that beats every earlier mark
+ * the same athlete has in the same event in this sport and gender, across all
+ * seasons (so indoor and outdoor records stay separate). Only strictly earlier meets count.
+ */
+async function markPersonalRecords(
+  gameId: string,
+  athletes: EventAthleteStats[],
+): Promise<void> {
+  if (athletes.length === 0) return;
+  const [thisGame] = await db
+    .select({ sport: team.sport, gender: team.gender, date: game.date })
+    .from(game)
+    .innerJoin(team, eq(game.teamId, team.id))
+    .where(eq(game.id, gameId));
+  if (!thisGame) return;
 
-async function selectDiving(gameId: string): Promise<EventAthleteStats[]> {
-  const rows = await db
+  // Every mark these athletes have for this team, in this meet and earlier ones.
+  const history = await db
     .select({
-      athleteId: athlete.id,
-      firstName: athlete.firstName,
-      lastName: athlete.lastName,
-      eventName: gameStatDiving.eventName,
-      resultValue: gameStatDiving.judgedScore,
-      place: gameStatDiving.place,
+      athleteId: gameStatTrackField.athleteId,
+      eventName: gameStatTrackField.eventName,
+      resultType: gameStatTrackField.resultType,
+      resultValue: gameStatTrackField.resultValue,
+      date: game.date,
+      gameId: game.id,
     })
-    .from(gameStatDiving)
-    .innerJoin(athlete, eq(gameStatDiving.athleteId, athlete.id))
-    .where(eq(gameStatDiving.gameId, gameId));
-  return groupEvents(rows);
+    .from(gameStatTrackField)
+    .innerJoin(game, eq(gameStatTrackField.gameId, game.id))
+    .innerJoin(team, eq(game.teamId, team.id))
+    .where(
+      and(
+        inArray(
+          gameStatTrackField.athleteId,
+          athletes.map((a) => a.athleteId),
+        ),
+        eq(team.sport, thisGame.sport),
+        eq(team.gender, thisGame.gender),
+        isNull(game.deletedAt),
+        lte(game.date, thisGame.date),
+      ),
+    );
+
+  const candidates: PrCandidate[] = history.map((h) => ({
+    key: `${h.athleteId}|${formatEventName(h.eventName)}`,
+    date: String(h.date),
+    value: h.resultValue,
+    resultType: h.resultType,
+  }));
+  const prIndexes = findPrs(candidates);
+  const prKeys = new Set<string>(); // "athleteId|event" pairs that set a PR in THIS meet
+  history.forEach((h, i) => {
+    if (h.gameId === gameId && prIndexes.has(i)) {
+      prKeys.add(
+        `${h.athleteId}|${formatEventName(h.eventName)}|${h.resultValue}`,
+      );
+    }
+  });
+  for (const a of athletes) {
+    for (const e of a.events) {
+      e.isPr = prKeys.has(
+        `${a.athleteId}|${formatEventName(e.eventName)}|${e.resultValue}`,
+      );
+    }
+  }
 }
 
 export type BoxScoreStats =
@@ -277,8 +334,55 @@ export type BoxScoreStats =
   | { kind: "events"; rows: EventAthleteStats[] }
   | { kind: "tennis"; rows: Awaited<ReturnType<typeof selectTennis>> };
 
-/** Fetches the recorded stat rows for a game, shaped per its sport (data-model.md's typed per-sport tables). */
+/**
+ * Legal audit T1.5: a hidden athlete's stats stay in the box score (so the
+ * team totals still add up) but their name is replaced with "Athlete 1",
+ * "Athlete 2", and so on. Works on every row shape because they all carry
+ * `athleteId`, `firstName` and `lastName`.
+ */
+export async function maskHiddenAthletes(
+  stats: BoxScoreStats,
+): Promise<BoxScoreStats> {
+  const rows = stats.rows as AthleteName[];
+  if (rows.length === 0) {
+    return stats;
+  }
+  const hiddenRows = await db
+    .select({ id: athlete.id })
+    .from(athlete)
+    .where(
+      and(
+        inArray(
+          athlete.id,
+          rows.map((r) => r.athleteId),
+        ),
+        eq(athlete.isHidden, true),
+      ),
+    );
+  if (hiddenRows.length === 0) {
+    return stats;
+  }
+  const hiddenIds = new Set(hiddenRows.map((r) => r.id));
+  let counter = 0;
+  for (const row of rows) {
+    if (hiddenIds.has(row.athleteId)) {
+      counter += 1;
+      row.firstName = "Athlete";
+      row.lastName = String(counter);
+    }
+  }
+  return stats;
+}
+
+/** Fetches the recorded stat rows for a game, shaped per its sport (data-model.md's typed per-sport tables). Hidden athletes' names are masked. */
 export async function getBoxScoreStats(
+  shape: StatShape,
+  gameId: string,
+): Promise<BoxScoreStats> {
+  return maskHiddenAthletes(await loadBoxScoreStats(shape, gameId));
+}
+
+async function loadBoxScoreStats(
   shape: StatShape,
   gameId: string,
 ): Promise<BoxScoreStats> {
@@ -291,15 +395,13 @@ export async function getBoxScoreStats(
       return { kind: "flat", rows: await selectDiamond(gameId) };
     case "rugby":
       return { kind: "flat", rows: await selectRugby(gameId) };
+    case "basketball":
+      return { kind: "flat", rows: await selectBasketball(gameId) };
     case "crossCountry":
       return { kind: "flat", rows: await selectCrossCountry(gameId) };
     case "tennis":
       return { kind: "tennis", rows: await selectTennis(gameId) };
     case "trackAndField":
       return { kind: "events", rows: await selectTrackField(gameId) };
-    case "swimming":
-      return { kind: "events", rows: await selectSwimming(gameId) };
-    case "diving":
-      return { kind: "events", rows: await selectDiving(gameId) };
   }
 }

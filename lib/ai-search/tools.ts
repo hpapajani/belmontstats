@@ -119,7 +119,8 @@ export async function findMultiSportAthletes(
     })
     .from(rosterEntry)
     .innerJoin(athlete, eq(rosterEntry.athleteId, athlete.id))
-    .innerJoin(team, eq(rosterEntry.teamId, team.id));
+    .innerJoin(team, eq(rosterEntry.teamId, team.id))
+    .where(eq(athlete.isHidden, false)); // hidden athletes are never listed (T1.5)
 
   const byAthlete = new Map<
     string,

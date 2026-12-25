@@ -5,8 +5,7 @@ import {
   contributionRecord,
   game,
   gameStatCrossCountry,
-  gameStatDiving,
-  gameStatSwimming,
+  gameStatTrackField,
 } from "@/schema";
 import { syncStatsForTeam } from "@/lib/scraper/stat-sync";
 import type { ExternalStatResult } from "@/lib/scraper/types";
@@ -19,9 +18,10 @@ describe("syncStatsForTeam", () => {
     await resetDb();
   });
 
-  it("attaches a matching swim + dive result and sets stats_synced; skips a non-matching one without creating a Game", async () => {
+  // Was a swim + dive test; converted to track 2026-12-12 (legal audit T2.10).
+  it("attaches a matching track time + field mark and sets stats_synced; skips a non-matching one without creating a Game", async () => {
     const { gameId, teamId } = await seedGame({
-      sport: "swimming",
+      sport: "track",
       gender: "girls",
       gameStatus: "scheduled",
       opponent: "Test Opponent",
@@ -36,15 +36,15 @@ describe("syncStatsForTeam", () => {
         athleteResults: [
           {
             athleteName: "Jane Doe",
-            eventName: "100m Freestyle",
+            eventName: "400m Dash",
             resultValue: 58.2,
             resultType: "time",
           },
           {
             athleteName: "Jane Doe",
-            eventName: "1m Springboard",
-            resultValue: 245.3,
-            // resultType omitted → diving shape
+            eventName: "Long Jump",
+            resultValue: 16.5,
+            resultType: "distance",
           },
         ],
       },
@@ -52,12 +52,12 @@ describe("syncStatsForTeam", () => {
         date: "2026-09-27",
         opponent: "No Matching Game",
         athleteResults: [
-          { athleteName: "Jane Doe", eventName: "100m Freestyle", resultValue: 60, resultType: "time" },
+          { athleteName: "Jane Doe", eventName: "400m Dash", resultValue: 60, resultType: "time" },
         ],
       },
     ];
 
-    const summary = await syncStatsForTeam(teamId, "swimming", results);
+    const summary = await syncStatsForTeam(teamId, "track", results);
 
     expect(summary.attached).toBe(2);
     expect(summary.skippedNoMatch).toBe(1);
@@ -65,25 +65,22 @@ describe("syncStatsForTeam", () => {
     const [updatedGame] = await db.select().from(game).where(eq(game.id, gameId));
     expect(updatedGame?.gameStatus).toBe("stats_synced");
 
-    const swimRows = await db
+    const trackRows = await db
       .select()
-      .from(gameStatSwimming)
-      .where(eq(gameStatSwimming.gameId, gameId));
-    expect(swimRows).toHaveLength(1);
-    expect(swimRows[0]?.timeSeconds).toBe(58.2);
-
-    const divingRows = await db
-      .select()
-      .from(gameStatDiving)
-      .where(eq(gameStatDiving.gameId, gameId));
-    expect(divingRows).toHaveLength(1);
-    expect(divingRows[0]?.judgedScore).toBe(245.3);
+      .from(gameStatTrackField)
+      .where(eq(gameStatTrackField.gameId, gameId));
+    expect(trackRows).toHaveLength(2);
+    const byEvent = Object.fromEntries(trackRows.map((r) => [r.eventName, r]));
+    expect(byEvent["400m Dash"]?.resultValue).toBe(58.2);
+    expect(byEvent["400m Dash"]?.resultType).toBe("time");
+    expect(byEvent["Long Jump"]?.resultValue).toBe(16.5);
+    expect(byEvent["Long Jump"]?.resultType).toBe("distance");
 
     const allGames = await db.select().from(game);
     expect(allGames).toHaveLength(1); // the non-matching result created no Game
   });
 
-  it("creates a Game when createGameIfMissing is true and no match exists (Phase 8: cross country/boys swim have no MaxPreps page)", async () => {
+  it("creates a Game when createGameIfMissing is true and no match exists (Phase 8: cross country has no MaxPreps page)", async () => {
     const { teamId } = await seedGame({
       sport: "cross_country",
       gender: "boys",
@@ -165,19 +162,19 @@ describe("syncStatsForTeam", () => {
 
   it("does not overwrite a row for a game a human has already edited (sync vs. edit precedence)", async () => {
     const { gameId, teamId } = await seedGame({
-      sport: "swimming",
+      sport: "cross_country",
       gender: "boys",
       gameStatus: "stats_synced",
       date: "2026-09-20",
     });
     await seedAthlete(teamId, { firstName: "Jane", lastName: "Doe" });
     // Sync writes an initial row.
-    await syncStatsForTeam(teamId, "swimming", [
+    await syncStatsForTeam(teamId, "cross_country", [
       {
         date: "2026-09-20",
         opponent: "Test Opponent",
         athleteResults: [
-          { athleteName: "Jane Doe", eventName: "100m Freestyle", resultValue: 58.2, resultType: "time" },
+          { athleteName: "Jane Doe", eventName: "5K", resultValue: 58.2, resultType: "time" },
         ],
       },
     ]);
@@ -190,25 +187,46 @@ describe("syncStatsForTeam", () => {
       ipAddress: "127.0.0.1",
     });
     await db
-      .update(gameStatSwimming)
+      .update(gameStatCrossCountry)
       .set({ timeSeconds: 57.9 })
-      .where(eq(gameStatSwimming.gameId, gameId));
+      .where(eq(gameStatCrossCountry.gameId, gameId));
 
     // A later re-sync of the same event must NOT overwrite the human's correction.
-    await syncStatsForTeam(teamId, "swimming", [
+    await syncStatsForTeam(teamId, "cross_country", [
       {
         date: "2026-09-20",
         opponent: "Test Opponent",
         athleteResults: [
-          { athleteName: "Jane Doe", eventName: "100m Freestyle", resultValue: 99.9, resultType: "time" },
+          { athleteName: "Jane Doe", eventName: "5K", resultValue: 99.9, resultType: "time" },
         ],
       },
     ]);
 
     const rows = await db
       .select()
-      .from(gameStatSwimming)
-      .where(eq(gameStatSwimming.gameId, gameId));
+      .from(gameStatCrossCountry)
+      .where(eq(gameStatCrossCountry.gameId, gameId));
+    expect(rows[0]?.timeSeconds).toBe(57.9);
+  });
+
+  it("does not overwrite a row an admin entered as a FIRST entry (action 'submit') either", async () => {
+    const { gameId, teamId } = await seedGame({
+      sport: "cross_country",
+      gender: "boys",
+      gameStatus: "stats_synced",
+      date: "2026-09-20",
+    });
+    await seedAthlete(teamId, { firstName: "Jane", lastName: "Doe" });
+    await syncStatsForTeam(teamId, "cross_country", [
+      { date: "2026-09-20", opponent: "Test Opponent", athleteResults: [{ athleteName: "Jane Doe", eventName: "5K", resultValue: 58.2, resultType: "time" }] },
+    ]);
+    // What the admin override writes on a first entry.
+    await db.insert(contributionRecord).values({ gameId, contributorName: "Admin", action: "submit", resource: gameId, ipAddress: "127.0.0.1" });
+    await db.update(gameStatCrossCountry).set({ timeSeconds: 57.9 }).where(eq(gameStatCrossCountry.gameId, gameId));
+    await syncStatsForTeam(teamId, "cross_country", [
+      { date: "2026-09-20", opponent: "Test Opponent", athleteResults: [{ athleteName: "Jane Doe", eventName: "5K", resultValue: 99.9, resultType: "time" }] },
+    ]);
+    const rows = await db.select().from(gameStatCrossCountry).where(eq(gameStatCrossCountry.gameId, gameId));
     expect(rows[0]?.timeSeconds).toBe(57.9);
   });
 });

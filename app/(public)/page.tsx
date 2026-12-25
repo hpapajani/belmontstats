@@ -14,7 +14,10 @@ import {
 } from "@/lib/game/labels";
 import { EditGameButton } from "@/components/edit-game-button";
 import { SportIconBadge } from "@/components/sport-icon-badge";
-import { HeroSlideshow } from "@/components/hero-slideshow";
+import { HeroSlideshow, type HeroSlideItem } from "@/components/hero-slideshow";
+import { EditPencilLink } from "@/components/edit-pencil-link";
+import { getActiveSlides } from "@/lib/db/hero-slides";
+import { CoverageNote } from "@/components/coverage-note";
 import {
   RecentResultsStrip,
   type RecentResultItem,
@@ -31,6 +34,20 @@ const QUICK_QUESTIONS = [
   "Boys soccer record",
   "Who had the fastest 55m dash last year?",
 ] as const;
+
+/**
+ * The carousel photos, from the admin-managed list. If that list can't be read at all (for example the table
+ * isn't set up yet), fall back to the photos named in school.config.ts so the homepage never breaks.
+ * An empty list is NOT an error: it means "no slides", and the band shows a plain banner (design review Q. 6).
+ */
+async function getHeroSlides(): Promise<HeroSlideItem[]> {
+  try {
+    const rows = await getActiveSlides();
+    return rows.map((r) => ({ desktop: r.desktopUrl, mobile: r.mobileUrl, alt: r.altText }));
+  } catch {
+    return schoolConfig.heroImages.map((src) => ({ desktop: src, mobile: src, alt: "" }));
+  }
+}
 
 const SEASON_TITLE = { fall: "Fall", winter: "Winter", spring: "Spring" } as const;
 
@@ -119,11 +136,12 @@ async function getUpcomingGames(): Promise<UpcomingGameItem[]> {
 }
 
 export default async function HomePage() {
-  const [todaysGames, teams, recentResults, upcomingGames] = await Promise.all([
+  const [todaysGames, teams, recentResults, upcomingGames, heroSlides] = await Promise.all([
     getTodaysGames().catch(() => []),
     getAllTeams().catch(() => []),
     getRecentResults(),
     getUpcomingGames(),
+    getHeroSlides(),
   ]);
 
   const activeSeason = getActiveSeasonForDate();
@@ -140,7 +158,8 @@ export default async function HomePage() {
   return (
     <main className="grid gap-3.5">
       <section className="photo-band no-overlay relative flex min-h-[260px] flex-col justify-end md:min-h-[300px]">
-        <HeroSlideshow images={schoolConfig.heroImages} />
+        <HeroSlideshow slides={heroSlides} />
+        <EditPencilLink href="/admin/site/carousel" label="Edit the homepage carousel" />
         <div className="relative z-10 flex flex-col gap-1.5 px-5 pt-6 pb-14">
           <h1 className="max-w-[16ch] text-[clamp(2rem,6vw,2.75rem)] leading-[1.05] font-bold tracking-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.6),0_2px_16px_rgba(0,0,0,0.55)]">
             {schoolConfig.name} {schoolConfig.mascot}
@@ -154,7 +173,7 @@ export default async function HomePage() {
               <Link
                 key={q}
                 href={`/search?q=${encodeURIComponent(q)}`}
-                className="search-orbit search-orbit-subtle relative flex h-11 w-full items-center rounded-search border border-transparent bg-raise/75 pr-14 pl-5 text-base text-fg shadow-[0_0_14px_rgba(40,85,155,0.45)] transition-shadow duration-500 hover:shadow-[0_0_28px_rgba(40,85,155,0.65)] focus-visible:border-[#28559b] focus-visible:ring-2 focus-visible:ring-[#28559b] focus-visible:outline-none"
+                className="press search-orbit search-orbit-subtle relative flex h-11 w-full items-center rounded-search border border-transparent bg-raise/75 pr-14 pl-5 text-base text-fg shadow-[0_0_14px_rgba(40,85,155,0.45)] transition-shadow duration-500 ease-in-out hover:shadow-[0_0_28px_rgba(40,85,155,0.65)] focus-visible:border-[#28559b] focus-visible:ring-2 focus-visible:ring-[#28559b] focus-visible:outline-none"
               >
                 <span className="min-w-0 truncate">{q}</span>
                 <span
@@ -170,6 +189,8 @@ export default async function HomePage() {
       </section>
 
       <RecentResultsStrip results={recentResults} />
+      {/* Legal audit T1.18 (F27): stats here cover only recorded games. */}
+      <CoverageNote className="px-1" />
 
       <div className="grid items-start gap-3.5 min-[820px]:grid-cols-2">
         {activeTeams.length > 0 && (

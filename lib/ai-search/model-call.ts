@@ -27,7 +27,7 @@ function getClient(): GoogleGenAI {
   return client;
 }
 
-function isRateLimit(e: unknown): boolean {
+export function isRateLimit(e: unknown): boolean {
   const err = e as { status?: unknown; code?: unknown; message?: unknown } | null;
   if (!err) return false;
   if (err.status === 429 || err.code === 429) return true;

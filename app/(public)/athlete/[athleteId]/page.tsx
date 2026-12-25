@@ -7,6 +7,8 @@ import { formatSportLabel } from "@/lib/game/labels";
 import { Avatar } from "@/components/avatar";
 import { SportIconBadge } from "@/components/sport-icon-badge";
 import { SeasonSummary } from "./season-summary";
+import { CoverageNote } from "@/components/coverage-note";
+import { EditAthleteButton } from "@/components/edit-athlete-button";
 
 export const revalidate = 300;
 
@@ -33,20 +35,29 @@ export default async function AthletePage({
 
   return (
     <main className="grid gap-3.5">
+      {/* Banner: the admin's phone crop and desktop crop (see .athlete-band in globals.css); the site default when none. */}
       <header
-        className="photo-band flex min-h-[180px] flex-col"
-        style={{
-          backgroundImage: `url('${DEFAULT_BANNER_IMAGE}')`,
-          backgroundSize: "cover",
-          backgroundPosition: "center 22%",
-        }}
+        className="photo-band athlete-band flex min-h-[180px] flex-col"
+        style={
+          {
+            "--band-d": `url('${rollup.bannerDesktopUrl ?? DEFAULT_BANNER_IMAGE}')`,
+            "--band-m": `url('${rollup.bannerMobileUrl ?? rollup.bannerDesktopUrl ?? DEFAULT_BANNER_IMAGE}')`,
+          } as React.CSSProperties
+        }
       >
+        {/* Pencil: appears only for a logged-in admin (see the component for how). */}
+        <EditAthleteButton athleteId={athleteId} />
         <div className="mt-auto flex items-center gap-4 px-4 pt-9 pb-4 sm:px-5">
-          <Avatar size={76} className="shrink-0" />
+          <Avatar size={76} src={rollup.avatarUrl} className="shrink-0" />
           <div className="min-w-0">
             <h1 className="text-[clamp(1.5rem,5vw,2.25rem)] leading-[1.05] font-bold tracking-tight">
               {rollup.firstName} {rollup.lastName}
             </h1>
+            {rollup.nicknames && rollup.nicknames.length > 0 ? (
+              <p className="mt-0.5 text-[0.8125rem] text-team-2">
+                {rollup.nicknames.map((n) => `\u201C${n}\u201D`).join(" · ")}
+              </p>
+            ) : null}
             <p className="mt-1 text-[0.9375rem] text-team-2">
               {rollup.gamesRecorded} of {rollup.gamesPlayed} games recorded this
               season
@@ -54,6 +65,9 @@ export default async function AthletePage({
           </div>
         </div>
       </header>
+
+      {/* Legal audit T1.18 (F27): stats here cover only recorded games. */}
+      <CoverageNote className="px-1" />
 
       {rollup.teams.length === 0 ? (
         <p className="rounded-panel bg-panel p-4 text-muted">

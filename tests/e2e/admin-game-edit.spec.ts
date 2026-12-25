@@ -3,6 +3,9 @@ import crypto from "node:crypto";
 import { resetDb } from "../helpers/db";
 import { seedGame } from "../helpers/seed";
 
+/** Today's date as YYYY-MM-DD. The Games page lists today's games in its first group, so seeded games use it. */
+const TODAY = new Date().toISOString().slice(0, 10);
+
 function buildSessionCookieValue(): string {
   const issuedAt = Date.now().toString();
   const signature = crypto
@@ -28,14 +31,15 @@ test.describe("Admin games — edit panel", () => {
   test("editing a game's opponent updates the list without a full page navigation", async ({
     page,
   }) => {
-    await seedGame({ sport: "soccer", gender: "boys", opponent: "Original Opponent" });
+    await seedGame({ sport: "soccer", gender: "boys", opponent: "Original Opponent", date: TODAY });
 
     await page.goto("/admin/games");
-    await page.getByRole("button", { name: /^Edit /i }).click();
-    const opponentInput = page.getByRole("textbox", { name: "Opponent" });
+    await page.getByRole("button", { name: /^Edit /i }).first().click();
+    const editDialog = page.locator("dialog[open]");
+    const opponentInput = editDialog.getByRole("textbox", { name: "Opponent" });
     await opponentInput.fill("Weston");
-    await page.getByRole("button", { name: "Save" }).click();
+    await editDialog.getByRole("button", { name: "Save" }).click();
 
-    await expect(page.getByText(/vs Weston/)).toBeVisible();
+    await expect(page.getByText(/vs Weston/).first()).toBeVisible();
   });
 });

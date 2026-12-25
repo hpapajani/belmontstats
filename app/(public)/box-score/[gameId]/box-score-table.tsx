@@ -1,8 +1,14 @@
 import type { BoxScoreStats } from "@/lib/db/box-score-read";
 import { formatDistance, formatDuration } from "@/lib/game/labels";
+import { compareEvents, formatEventName } from "@/lib/game/marks";
+import { Mark, PrKey } from "@/components/pr-mark";
 
 const TH =
   "px-2.5 py-2.5 sm:p-3 text-left text-xs font-semibold text-muted whitespace-nowrap";
+// Same as TH but centered. TH already says text-left, so a second alignment
+// class on top of it could lose the tie; this one has only text-center.
+const TH_CENTER =
+  "px-2.5 py-2.5 sm:p-3 text-center text-xs font-semibold text-muted whitespace-nowrap";
 const TD = "px-2.5 py-2.5 sm:p-3 text-sm";
 const TD_NUM =
   "px-2.5 py-2.5 sm:p-3 text-center text-sm font-semibold tabular-nums whitespace-nowrap";
@@ -27,6 +33,11 @@ const COLUMN_LABELS: Record<string, [string, string]> = {
   tries: ["T", "Tries"],
   conversions: ["CV", "Conversions"],
   penaltyGoals: ["PG", "Penalty goals"],
+  points: ["PTS", "Points"],
+  rebounds: ["REB", "Rebounds"],
+  steals: ["STL", "Steals"],
+  turnovers: ["TO", "Turnovers"],
+  fouls: ["PF", "Personal fouls"],
   timeSeconds: ["Time", "Time"],
   place: ["Pl", "Place"],
 };
@@ -155,41 +166,112 @@ export function BoxScoreTable({ stats }: { stats: BoxScoreStats }) {
     );
   }
 
+  // Track & field: results read event by event (like an official results
+  // sheet), not athlete by athlete. First, flip the data around: instead of
+  // "athlete -> their events", build "event -> everyone who ran it".
+  type Line = {
+    names: string[]; // one name, or four for a relay
+    resultType?: "time" | "distance";
+    resultValue: number;
+    place: number | null;
+    isPr: boolean;
+  };
+  const byEvent = new Map<
+    string,
+    { eventName: string; resultType?: "time" | "distance"; lines: Line[] }
+  >();
+  for (const athlete of stats.rows) {
+    for (const event of athlete.events) {
+      const label = formatEventName(event.eventName); // "100 Meter Dash" -> "100m"
+      const group = byEvent.get(label) ?? {
+        eventName: label,
+        resultType: event.resultType,
+        lines: [],
+      };
+      byEvent.set(label, group);
+      const name = `${athlete.firstName} ${athlete.lastName}`;
+      // A relay is stored once per runner with the same time. Merge those
+      // identical rows into a single line listing every runner.
+      const isRelay = /Relay$/i.test(label);
+      const twin = isRelay
+        ? group.lines.find(
+            (l) =>
+              l.resultValue === event.resultValue && l.place === event.place,
+          )
+        : undefined;
+      if (twin) {
+        twin.names.push(name);
+      } else {
+        group.lines.push({
+          names: [name],
+          resultType: event.resultType,
+          resultValue: event.resultValue,
+          place: event.place,
+          isPr: event.isPr === true,
+        });
+      }
+    }
+  }
+  // Events in official meet order (runs, relays, field events).
+  const events = [...byEvent.values()].sort(compareEvents);
+
   return (
     <div className="space-y-5">
-      {stats.rows.map((row) => (
-        <div key={row.athleteId}>
-          <h3 className="mb-1 text-[0.9375rem] font-bold">
-            {row.firstName} {row.lastName}
-          </h3>
-          <div className="table-scroll">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className={TH}>Event</th>
-                  <th className={`${TH} text-center`}>Result</th>
-                  <th className={`${TH} text-center`}>Place</th>
-                </tr>
-              </thead>
-              <tbody>
-                {row.events.map((event, i) => (
-                  <tr key={i} className="border-t border-line">
-                    <td className={TD}>{event.eventName}</td>
-                    <td className={TD_NUM}>
-                      {event.resultType === "time"
-                        ? formatDuration(event.resultValue)
-                        : formatDistance(event.resultValue)}
-                    </td>
-                    <td className={`${TD} text-center tabular-nums`}>
-                      {event.place ?? "-"}
-                    </td>
+      <PrKey />
+      {events.map((ev) => {
+        // Winner first: by place when known, otherwise best mark first.
+        const lines = [...ev.lines].sort((a, b) =>
+          a.place !== null && b.place !== null
+            ? a.place - b.place
+            : a.place !== null
+              ? -1
+              : b.place !== null
+                ? 1
+                : ev.resultType === "time"
+                  ? a.resultValue - b.resultValue
+                  : b.resultValue - a.resultValue,
+        );
+        return (
+          <div key={ev.eventName}>
+            <h3 className="mb-1 text-[0.9375rem] font-bold">{ev.eventName}</h3>
+            <div className="table-scroll">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th className={TH}>Place</th>
+                    <th className={TH}>
+                      {ev.eventName.endsWith("Relay") ? "Team" : "Athlete"}
+                    </th>
+                    <th className={TH_CENTER}>Mark</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {lines.map((line, i) => (
+                    <tr key={i} className="border-t border-line">
+                      <td className={`${TD} tabular-nums`}>
+                        {line.place ?? "-"}
+                      </td>
+                      <td className={`${TD} font-semibold`}>
+                        {line.names.join(", ")}
+                      </td>
+                      <td className={TD_NUM}>
+                        <Mark
+                          isPr={line.isPr}
+                          text={
+                            line.resultType === "time"
+                              ? formatDuration(line.resultValue)
+                              : formatDistance(line.resultValue)
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

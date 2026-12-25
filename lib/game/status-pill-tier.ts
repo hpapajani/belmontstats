@@ -8,10 +8,13 @@ import type { GameStatus } from "@/lib/game/effective-status";
  *
  * | Tier            | States                                  | Treatment          |
  * | --------------- | ---------------------------------------- | ------------------ |
- * | Action-relevant | awaiting_stats, corrected (+ unlisted:    | Maroon fill        |
- * |                 | scheduled, stats_submitted — unchanged)   |                     |
- * | Informational   | final_score_only, no_data_available       | Gray-outline pill  |
- * | Automated       | stats_synced                              | Navy-fill pill     |
+ * | Action-relevant | awaiting_stats, corrected (+ unlisted:    | Warning tint       |
+ * |                 | scheduled, stats_submitted)               |                     |
+ * | Informational   | final_score_only, no_data_available       | Muted outline pill |
+ * | Automated       | stats_synced                              | Raised neutral pill|
+ *
+ * Colors are design tokens (app/globals.css), so they follow light and dark mode
+ * automatically. The label text always carries the meaning, never the color alone.
  *
  * Kept in a plain `.ts` module, not `components/status-pill.tsx` itself
  * — this project has no JSX-transform configured for its Vite-based test
@@ -28,11 +31,10 @@ const NAVY_STATUSES = new Set<GameStatus>(["stats_synced"]);
 
 export function tierClassName(status: GameStatus): string {
   if (GRAY_OUTLINE_STATUSES.has(status)) {
-    // border-gray-400/text-gray-700 on white clears WCAG AA (4.5:1) — verified via contrast checker, docs/v2/v2-design.md's accessibility note.
-    return "border border-gray-400 bg-white text-gray-700";
+    return "border border-line bg-panel text-muted";
   }
   if (NAVY_STATUSES.has(status)) {
-    return "bg-navy text-white";
+    return "border border-line bg-raise text-fg";
   }
-  return "bg-maroon text-white"; // action-relevant + unlisted (scheduled, stats_submitted) — v1's original, unchanged treatment
+  return "border border-warning bg-warning-bg text-warning"; // action-relevant + unlisted (scheduled, stats_submitted)
 }

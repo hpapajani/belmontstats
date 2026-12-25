@@ -10,7 +10,7 @@ import { game } from "./game";
 import { team } from "./team";
 
 /**
- * NEW (Gate 4 finding, 2026-09-14): a historical backfill (MileSplit,
+ * NEW (Gate 4 finding, 2026-09-14): a historical backfill (Athletic.net,
  * later SwimCloud) can report an individual result for an athlete name
  * that has no matching RosterEntry — expected for the 2025-26 historical
  * teams, which were seeded with no roster at all (FR-008 scoped roster

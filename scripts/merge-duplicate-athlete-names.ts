@@ -45,11 +45,9 @@ import {
   rosterEntry,
   gameStatCrossCountry,
   gameStatDiamond,
-  gameStatDiving,
   gameStatGolf,
   gameStatInvasion,
   gameStatRugby,
-  gameStatSwimming,
   gameStatTennis,
   gameStatTrackField,
   gameStatVolleyball,
@@ -62,7 +60,7 @@ if (!process.env.DATABASE_URL) {
 const db = drizzle(postgres(process.env.DATABASE_URL));
 
 /**
- * `eventBased: true` tables (diving, swimming, track_field) key on
+ * `eventBased: true` tables (track_field) key on
  * (gameId, athleteId, eventName) — an athlete can have several rows for
  * the same game (one per event) — so a real conflict there means the
  * *same event* on the same game, not just the same game. Every other
@@ -76,11 +74,9 @@ const STAT_TABLES = [
     eventBased: false,
   },
   { name: "game_stat_diamond", table: gameStatDiamond, eventBased: false },
-  { name: "game_stat_diving", table: gameStatDiving, eventBased: true },
   { name: "game_stat_golf", table: gameStatGolf, eventBased: false },
   { name: "game_stat_invasion", table: gameStatInvasion, eventBased: false },
   { name: "game_stat_rugby", table: gameStatRugby, eventBased: false },
-  { name: "game_stat_swimming", table: gameStatSwimming, eventBased: true },
   { name: "game_stat_tennis", table: gameStatTennis, eventBased: false },
   {
     name: "game_stat_track_field",
@@ -223,7 +219,7 @@ async function mergeOne(
           .from(table)
           .where(eq(table.athleteId, dropId));
         for (const row of dropRows) {
-          // Event-based tables (diving/swimming/track_field) can have
+          // Event-based tables (track_field) can have
           // several rows per game — one per event — so the real conflict
           // key is (gameId, eventName), not gameId alone.
           const conflictWhere = eventBased

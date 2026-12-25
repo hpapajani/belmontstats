@@ -15,7 +15,7 @@ export function emptyEvent(): EventEntry {
 }
 
 export interface EventFieldsProps {
-  shape: "trackAndField" | "swimming" | "diving";
+  shape: "trackAndField"; // swimming/diving removed 2026-12-12 (legal audit T2.10)
   events: EventEntry[];
   onChange: (events: EventEntry[]) => void;
 }
@@ -24,7 +24,7 @@ const LABEL = "flex flex-col gap-1 text-xs font-semibold text-gray-600";
 const INPUT =
   "min-h-11 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-base outline-none focus:border-maroon";
 
-/** Repeating per-athlete event rows for trackAndField/swimming/diving — an athlete can compete in multiple events in one meet. */
+/** Repeating per-athlete event rows for trackAndField — an athlete can compete in multiple events in one meet. */
 export function EventFields({ shape, events, onChange }: EventFieldsProps) {
   const updateEvent = (index: number, patch: Partial<EventEntry>) => {
     onChange(
@@ -101,13 +101,7 @@ function EventRow({
         </label>
       )}
       <label htmlFor={valueId} className={LABEL}>
-        {shape === "diving"
-          ? "Judged Score"
-          : shape === "swimming"
-            ? "Time (seconds)"
-            : event.resultType === "time"
-              ? "Time (seconds)"
-              : "Distance"}
+        {event.resultType === "time" ? "Time (seconds)" : "Distance"}
         <input
           id={valueId}
           type="number"

@@ -33,7 +33,7 @@ const PRONOUN = /\b(their|they|them|his|her|hers|him|that team|that player|this 
 const JUDGMENT = /\b(better|best at|which sport|stronger|more valuable)\b/i;
 const MULTI = /\b(both|two sports|2 sports|multi[- ]?sport|more than one sport|also plays?|dual[- ]?sport)\b/i;
 const COMPARE = /\b(compare|comparison|versus|vs\.?|head to head|side by side)\b/i;
-const ROSTER = /\b(roster|rosters|who (is|are) on|players on|who plays (for|on))\b/i;
+const ROSTER = /\b(roster|rosters|who (is|are|was|were) on|players on|who (plays|played) (for|on))\b/i;
 const LEAD = /\b(lead|leads|leader|leaders|leading|most|top|highest|best)\b/i;
 const NEXT = /\b(next|upcoming|schedule|schedules)\b|\bwhen (is|are|do|does|will)\b|\bwhat time\b/i;
 const LAST = /\b(beat|beaten|defeat|defeated|win|won|lose|lost|tie|tied|draw)\b.*\b(we|us|belmont|marauders|them|they)\b|\b(did|do|have|has)\b.*\b(beat|win|won|lose|lost|tie|tied)\b|\bhow did\b|\b(last|latest|previous|recent) (game|match|result|score)\b|\bscore (of|against|vs)\b|\bplay(ed)? against\b/i;
@@ -170,9 +170,13 @@ export function routeQuestion(text: string, index: NameIndex, ctx: ContextEntry[
     return p;
   }
 
+  if (shape === "roster") p.seasonWord = seasonWord(text);
+
   // ---- athletes (from the text, then follow-up context for pronouns) ----
   p.athletes = [...m.athletes];
-  p.ambiguousAthletes = athletesNamed === 0 ? m.ambiguousAthletes : [];
+  // a pair question with one resolved athlete and one shared name ("aaron or henry p"): keep the candidates so the answer can resolve or ask
+  const pairWithAmbiguousPartner = athletesNamed === 1 && (shape === "judgment" || shape === "compare") && m.ambiguousAthletes.length > 1 && wantsPair;
+  p.ambiguousAthletes = athletesNamed === 0 || pairWithAmbiguousPartner ? m.ambiguousAthletes : [];
   if (shape === "player" && p.athletes.length === 0 && p.ambiguousAthletes.length === 0 && ctxAthletes[0]) p.athletes = [ctxAthletes[0]];
   if (!teamPair && (shape === "judgment" || shape === "compare" || shape === "leaders") && p.athletes.length < 2 && (usesPronoun || p.athletes.length === 0)) {
     for (const a of ctxAthletes) {

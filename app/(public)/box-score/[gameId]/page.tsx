@@ -9,6 +9,7 @@ import { formatOpponentName, formatSportLabel } from "@/lib/game/labels";
 import { EditGameButton } from "@/components/edit-game-button";
 import { SportIconBadge } from "@/components/sport-icon-badge";
 import { BoxScoreTable } from "./box-score-table";
+import { CoverageNote } from "@/components/coverage-note";
 import { formatDisplayDate } from "@/lib/game/format-date";
 
 export const revalidate = 300;
@@ -118,30 +119,13 @@ export default async function BoxScorePage({
       {(meta.status === "stats_submitted" ||
         meta.status === "corrected" ||
         meta.status === "stats_synced") && (
-        <>
-          {meta.sport === "swimming" ? (
-            // FR-037: swim & dive needs both shapes simultaneously for one
-            // Team, rendered as two independent sections, not routed
-            // through the single-shape-per-sport `meta.shape` lookup every
-            // other sport uses (data-model.md gameStatDiving section).
-            <>
-              <section className="rounded-panel bg-panel px-4 pt-3.5 pb-3">
-                <h2 className="mb-1 text-[1.0625rem] font-bold">Swimming</h2>
-                <BoxScoreStatsSection shape="swimming" gameId={gameId} />
-              </section>
-              <section className="rounded-panel bg-panel px-4 pt-3.5 pb-3">
-                <h2 className="mb-1 text-[1.0625rem] font-bold">Diving</h2>
-                <BoxScoreStatsSection shape="diving" gameId={gameId} />
-              </section>
-            </>
-          ) : (
-            <section className="rounded-panel bg-panel px-4 pt-3.5 pb-3">
-              <h2 className="mb-1 text-[1.0625rem] font-bold">Player stats</h2>
-              <BoxScoreStatsSection shape={meta.shape} gameId={gameId} />
-            </section>
-          )}
-        </>
+        <section className="rounded-panel bg-panel px-4 pt-3.5 pb-3">
+          <h2 className="mb-1 text-[1.0625rem] font-bold">Player stats</h2>
+          <BoxScoreStatsSection shape={meta.shape} gameId={gameId} />
+        </section>
       )}
+      {/* Legal audit T1.18 (F27): stats here cover only recorded games. */}
+      <CoverageNote className="px-1" />
     </main>
   );
 }

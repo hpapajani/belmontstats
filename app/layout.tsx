@@ -13,11 +13,9 @@ const hanken = Hanken_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: {
-    default: `${schoolConfig.name} Stats`,
-    template: `%s - ${schoolConfig.name} Stats`,
-  },
-  description: `Schedules, box scores, and stats for ${schoolConfig.name} varsity sports.`,
+  title: `${schoolConfig.name} Stats`,
+  // T1.15: the disclaimer rides along in Google results and link previews.
+  description: `Schedules, box scores, and stats for ${schoolConfig.name} varsity sports. ${schoolConfig.affiliationDisclaimer}`,
 };
 
 export const viewport: Viewport = {

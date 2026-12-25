@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getAlumniBySport, type AlumnusHistory } from "@/lib/db/alumni";
 import { formatGenderLabel, formatSportName } from "@/lib/game/labels";
 import type { SportName } from "@/config/school.config";
+import { CoverageNote } from "@/components/coverage-note";
 
 export const revalidate = 300;
 
@@ -26,6 +27,8 @@ export default async function AlumniPage() {
       <h1 className="px-1 text-2xl font-bold tracking-tight md:text-3xl">
         Alumni
       </h1>
+      {/* Legal audit T1.18 (F27): stats here cover only recorded games. */}
+      <CoverageNote className="px-1" />
 
       {sports.length === 0 ? (
         <section className="rounded-panel bg-panel p-4">

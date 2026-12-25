@@ -52,12 +52,12 @@ test.describe("Admin roster — class year", () => {
     await page.goto(`/admin/rosters?teamId=${teamId}`);
 
     const nextYear = new Date().getUTCFullYear() + 1;
-    await page.getByLabel("First name").fill("Playwright");
-    await page.getByLabel("Last name").fill("Tester");
+    await page.getByRole("textbox", { name: "First name" }).fill("Playwright");
+    await page.getByRole("textbox", { name: "Last name" }).fill("Tester");
     // Label was "Grad. year (optional)" at this test's original writing;
     // classYear later became the sole, required input for roster creation
     // (grade editing removed entirely) — label text updated to match.
-    await page.getByLabel("Grad. year").fill(String(nextYear));
+    await page.getByRole("spinbutton", { name: "Grad. year" }).fill(String(nextYear));
 
     await expect(page.getByText(/Grade \d+/)).toBeVisible();
   });

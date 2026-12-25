@@ -3,17 +3,20 @@ import { NextRequest } from "next/server";
 import { buildSessionCookieValue } from "@/lib/auth/admin-session";
 
 vi.mock("@/lib/scraper/sync", () => ({
-  syncAllSchedules: vi.fn(),
+  syncAllSchedulesLogged: vi.fn(),
+}));
+vi.mock("@/lib/scraper/maxpreps-backfill", () => ({
+  runIncrementalBackfill: vi.fn(),
 }));
 vi.mock("@/lib/scraper/run-sync", () => ({
   runSync: vi.fn(),
 }));
 
-import { syncAllSchedules } from "@/lib/scraper/sync";
+import { syncAllSchedulesLogged as syncAllSchedules } from "@/lib/scraper/sync";
 import { runSync } from "@/lib/scraper/run-sync";
 import { POST as postSync } from "@/app/api/admin/sync/[source]/route";
 
-/** Contract for POST /api/admin/sync/[source] — mocks the actual scraper calls (real-markup/network behavior is covered elsewhere: tests/unit/maxpreps-parser.test.ts, tests/unit/milesplit-parser.test.ts, tests/integration/sync-lock.test.ts). */
+/** Contract for POST /api/admin/sync/[source] — mocks the actual scraper calls (real-markup/network behavior is covered elsewhere: tests/unit/maxpreps-parser.test.ts, tests/unit/athleticnet-parser.test.ts, tests/integration/sync-lock.test.ts). */
 function postAdminSync(
   source: string,
   cookieValue?: string,
@@ -55,16 +58,16 @@ describe("POST /api/admin/sync/[source]", () => {
     expect(syncAllSchedules).toHaveBeenCalled();
   });
 
-  it("still routes swimcloud/milesplit through the existing lock-guarded runSync", async () => {
+  it("still routes athleticnet through the existing lock-guarded runSync", async () => {
     vi.mocked(runSync).mockResolvedValue({
       resultsUpdated: 3,
       syncedAt: "2026-09-11T00:00:00.000Z",
     });
     const response = await postAdminSync(
-      "milesplit",
+      "athleticnet",
       buildSessionCookieValue(),
     );
     expect(response.status).toBe(200);
-    expect(runSync).toHaveBeenCalledWith("milesplit");
+    expect(runSync).toHaveBeenCalledWith("athleticnet");
   });
 });

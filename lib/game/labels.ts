@@ -4,6 +4,7 @@ import {
   type SportName,
 } from "@/config/school.config";
 import type { GameStatus } from "./effective-status";
+import { formatFeetInches } from "./marks";
 
 const SPORT_LABELS: Record<SportName, string> = {
   soccer: "Soccer",
@@ -16,7 +17,6 @@ const SPORT_LABELS: Record<SportName, string> = {
   cross_country: "Cross Country",
   track: "Indoor Track",
   outdoor_track: "Outdoor Track",
-  swimming: "Swim & Dive",
   tennis: "Tennis",
   rugby: "Rugby",
   basketball: "Basketball",
@@ -43,12 +43,13 @@ export function formatGenderLabel(gender: Gender): string {
 /** SC-002: every played game shows a distinct, unambiguous state. */
 const STATUS_LABELS: Record<GameStatus, string> = {
   scheduled: "Not played yet",
-  awaiting_stats: "Stats pending",
-  stats_submitted: "Stats recorded",
-  corrected: "Stats recorded (corrected)",
-  final_score_only: "Final score", // NEW, FR-018
-  no_data_available: "No data available", // NEW, FR-034
-  stats_synced: "Auto-synced", // NEW, FR-036
+  // Plain-language words from the admin overhaul glossary (plan section 7.8).
+  awaiting_stats: "Needs stats",
+  stats_submitted: "Stats in",
+  corrected: "Stats in (corrected)",
+  final_score_only: "Score only", // NEW, FR-018
+  no_data_available: "No results yet", // NEW, FR-034
+  stats_synced: "Imported", // NEW, FR-036
 };
 
 export function formatStatusLabel(status: GameStatus): string {
@@ -75,6 +76,7 @@ const SECONDS_PER_HOUR = 3600;
  * FR-010 (003-v3-roadmap/design-overhaul): time-type results (XC/track)
  * are stored as raw seconds with no formatter anywhere in the codebase
  * today — renders as mm:ss.cc, extending to h:mm:ss.cc only if needed.
+ * Times under a minute drop the leading "0:" (a sprint reads "11.02", not "0:11.02").
  */
 export function formatDuration(totalSeconds: number): string {
   const hours = Math.floor(totalSeconds / SECONDS_PER_HOUR);
@@ -86,24 +88,24 @@ export function formatDuration(totalSeconds: number): string {
   if (hours > 0) {
     return `${hours}:${String(minutes).padStart(2, "0")}:${secondsStr}`;
   }
+  if (minutes === 0) {
+    return seconds.toFixed(2); // under a minute: seconds only
+  }
   return `${minutes}:${secondsStr}`;
 }
 
 /**
- * Formats track & field distance marks rounded to 2 decimal places.
- * Input is decimal feet (or generic distance numeric).
+ * Formats track & field distance marks as feet and inches, e.g. 21'6.75".
+ * Input is decimal feet (how the database stores it).
  */
 export function formatDistance(feet: number): string {
-  if (typeof feet !== "number" || isNaN(feet)) {
-    return "0.00";
-  }
-  return feet.toFixed(2);
+  return formatFeetInches(feet);
 }
 
 /**
  * Formats a track & field stat value based on result type:
  * - "time": formatted as mm:ss.cc (or h:mm:ss.cc) via formatDuration
- * - "distance" or undefined: formatted to 2 decimal places via formatDistance
+ * - "distance" or undefined: formatted as feet'inches" via formatDistance
  */
 export function formatStatValue(
   value: number,

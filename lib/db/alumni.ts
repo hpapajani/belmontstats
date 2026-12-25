@@ -1,4 +1,4 @@
-import { eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { athlete, rosterEntry, season, team } from "@/schema";
 import { computeGrade } from "@/lib/athlete/grade";
@@ -96,7 +96,7 @@ export async function getAlumniBySport(): Promise<
     .innerJoin(rosterEntry, eq(rosterEntry.athleteId, athlete.id))
     .innerJoin(team, eq(rosterEntry.teamId, team.id))
     .innerJoin(season, eq(team.seasonId, season.id))
-    .where(isNotNull(athlete.classYear));
+    .where(and(isNotNull(athlete.classYear), eq(athlete.isHidden, false)));
 
   return groupAlumniBySport(rows, new Date());
 }

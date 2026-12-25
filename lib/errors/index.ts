@@ -102,6 +102,13 @@ export class RenderError extends AppError {
   }
 }
 
+/** Live tracking: the crew's session cookie is missing or expired. The phone keeps its queue and asks for the code again (401). */
+export class SessionExpiredError extends AppError {
+  constructor() {
+    super("Crew session missing or expired", 401, "Your session ended. Enter the access code again to send your plays.");
+  }
+}
+
 export class InvalidAdminSecretError extends AppError {
   constructor() {
     super("Admin secret did not match", 401, "Incorrect password");
@@ -146,6 +153,16 @@ export class DuplicateGameError extends AppError {
   }
 }
 
+export class CodeAlreadyIssuedError extends AppError {
+  constructor() {
+    super(
+      "A crew code was already issued for this game",
+      409,
+      "A crew code was already issued for this game. Use Show code, or Replace code.",
+    );
+  }
+}
+
 export class InvalidClassYearError extends AppError {
   constructor(min: number, max: number) {
     super(
@@ -153,6 +170,45 @@ export class InvalidClassYearError extends AppError {
       400,
       `Enter a graduation year between ${min} and ${max}`,
     );
+  }
+}
+
+/** Athlete merge: the request itself is wrong (same athlete twice, bad choice, unknown column...). */
+export class InvalidMergeError extends AppError {
+  constructor(detail: string) {
+    super(`Invalid merge: ${detail}`, 400, detail);
+  }
+}
+
+/** Athlete merge: both athletes have stats for the same game and no choice was given for it. */
+export class MergeConflictsUnresolvedError extends AppError {
+  constructor(count: number) {
+    super(
+      `${count} game conflict(s) have no resolution`,
+      409,
+      `Choose what to keep for ${count} ${count === 1 ? "game" : "games"} before merging`,
+    );
+  }
+}
+
+/** Undo is refused when it could overwrite later work (see undoMerge in lib/db/athlete-merge.ts). */
+export class UndoBlockedError extends AppError {
+  constructor(reason: string) {
+    super(`Undo blocked: ${reason}`, 409, reason);
+  }
+}
+
+/** A photo upload that is the wrong type or too large. */
+export class InvalidImageError extends AppError {
+  constructor(detail: string) {
+    super(`Invalid image: ${detail}`, 400, detail);
+  }
+}
+
+/** Admin-typed text (About page, alt text) that is empty or too long. The message names the field. */
+export class InvalidContentError extends AppError {
+  constructor(detail: string) {
+    super(`Invalid content: ${detail}`, 400, detail);
   }
 }
 

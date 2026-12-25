@@ -123,7 +123,10 @@ describe("Conversational Google AI Overview Search", () => {
       const chat = read("app/(public)/search/search-chat.tsx");
       expect(chat).toContain("/api/search");
       expect(chat).toContain("context");
-      expect(chat).not.toContain("history");
+      // Look for a chat-history field being sent to the API ("history:"). The bare
+      // word "history" also appears in window.history (the browser back button),
+      // which is harmless, so we only ban the field form.
+      expect(chat).not.toMatch(/history\s*:/);
       expect(chat).not.toContain("answer:");
     });
 

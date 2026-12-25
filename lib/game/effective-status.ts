@@ -1,4 +1,5 @@
 import {
+  schoolConfig,
   AUTO_SYNCED_SPORTS,
   NO_STAT_ENTRY_SPORTS,
   type SportName,
@@ -23,8 +24,8 @@ export type GameStatus =
  * has passed (FR-002/FR-014, SC-002's three played-game states).
  *
  * Two sport categories branch away from that default once the date
- * passes: the 4 auto-synced sports (swim & dive, cross country, indoor/
- * outdoor track — FR-027/028/031) compute to `no_data_available` instead
+ * passes: the 3 auto-synced sports (cross country, indoor/outdoor
+ * track — FR-027/028/031) compute to `no_data_available` instead
  * (FR-034) — there's no crew fallback for these sports, so "Stats
  * pending" would be a lie. Field hockey (FR-006, FR-018) computes to
  * `final_score_only` instead — it never gets a box score at all, ever.
@@ -66,6 +67,29 @@ export function canEnterStats(status: GameStatus, sport: SportName): boolean {
   return status !== "no_data_available" && status !== "final_score_only";
 }
 
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+/**
+ * Today's date ("YYYY-MM-DD") in the SCHOOL's time zone, not UTC.
+ *
+ * Why this matters: `new Date().toISOString()` is always UTC. At 8 PM Eastern
+ * it is already 1 AM (tomorrow) in UTC, so "today" flipped a day early every
+ * evening and tonight's game looked like it was in the past. Python analogy:
+ * `datetime.now(ZoneInfo("America/New_York")).date().isoformat()`.
+ *
+ * `now` is a parameter only so tests can pretend it is a different moment.
+ */
+export function todayIso(now: Date = new Date()): string {
+  // The "en-CA" (Canadian English) locale happens to print dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: schoolConfig.timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+/** Adds (or subtracts) whole days to a "YYYY-MM-DD" string. Calendar math only, so time zones cannot shift it. */
+export function addDaysIso(iso: string, days: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }

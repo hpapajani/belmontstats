@@ -18,12 +18,14 @@ export interface EntryFormProps {
   shape: StatShape;
   sport?: string;
   roster: EntryPageAthlete[];
+  /** A signed-in admin needs no access code and is recorded as "Admin". */
+  isAdmin?: boolean;
 }
 
 type FlatState = Record<string, Record<string, string>>; // athleteId -> fieldName -> raw value
 type EventsState = Record<string, EventEntry[]>; // athleteId -> events
 
-const EVENT_SHAPES = new Set<StatShape>(["trackAndField", "swimming", "diving"]);
+const EVENT_SHAPES = new Set<StatShape>(["trackAndField"]); // swimming/diving removed 2026-12-12 (audit T2.10)
 
 const CARD = "rounded-2xl border border-gray-100 bg-white p-6 shadow-sm";
 const LABEL = "flex flex-col gap-1 text-xs font-semibold text-gray-600";
@@ -32,9 +34,9 @@ const INPUT_LG =
 const PRIMARY_BUTTON =
   "font-display min-h-12 rounded-lg bg-maroon px-6 text-xs font-semibold tracking-widest text-white uppercase shadow-md transition hover:bg-maroon-light disabled:opacity-50";
 
-export function EntryForm({ gameId, shape, sport = "soccer", roster }: EntryFormProps) {
+export function EntryForm({ gameId, shape, sport = "soccer", roster, isAdmin = false }: EntryFormProps) {
   const [pin, setPin] = useState("");
-  const [contributorName, setContributorName] = useState("");
+  const [contributorName, setContributorName] = useState(isAdmin ? "Admin" : "");
   const [flatState, setFlatState] = useState<FlatState>({});
   const [eventsState, setEventsState] = useState<EventsState>(
     Object.fromEntries(roster.map((a) => [a.id, [emptyEvent()]])),
@@ -42,7 +44,7 @@ export function EntryForm({ gameId, shape, sport = "soccer", roster }: EntryForm
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState<{ gameStatus: string } | null>(null);
-  const [unlocked, setUnlocked] = useState(false);
+  const [unlocked, setUnlocked] = useState(isAdmin); // admin override: skip the code screen
   const [checkingPin, setCheckingPin] = useState(false);
 
   const isEventShape = EVENT_SHAPES.has(shape);
@@ -242,10 +244,13 @@ export function EntryForm({ gameId, shape, sport = "soccer", roster }: EntryForm
     );
   }
 
-  // Fallback for Meet & Legacy Sports (trackAndField, swimming, diving, rugby, crossCountry)
+  // Fallback for Meet & Legacy Sports (trackAndField, rugby, crossCountry)
+  // Desktop (lg:): the form fills the rest of the screen as a column. The name box and the
+  // Submit button keep their size; the list of athletes in between scrolls by itself, so the
+  // page never needs to scroll.
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className={`${CARD} space-y-4`}>
+    <form onSubmit={handleSubmit} className="space-y-4 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-3 lg:space-y-0">
+      <div className={`${CARD} space-y-4 lg:shrink-0 lg:p-4`}>
         <label htmlFor="contributorName" className={LABEL}>
           Your name or initials
           <input
@@ -258,43 +263,46 @@ export function EntryForm({ gameId, shape, sport = "soccer", roster }: EntryForm
         </label>
       </div>
 
-      {roster.map((a) => (
-        <fieldset key={a.id} className={`${CARD} space-y-3`}>
-          <legend className="font-display px-1 text-sm font-semibold tracking-wide text-navy uppercase">
-            {a.jerseyNumber != null ? `#${a.jerseyNumber} ` : ""}
-            {a.firstName} {a.lastName}
-          </legend>
-          {isEventShape ? (
-            <EventFields
-              shape={shape as "trackAndField" | "swimming" | "diving"}
-              events={eventsState[a.id] ?? []}
-              onChange={(events) =>
-                setEventsState((s) => ({ ...s, [a.id]: events }))
-              }
-            />
-          ) : (
-            fields && (
-              <FlatAthleteFields
-                fields={fields}
-                values={flatState[a.id] ?? {}}
-                onChange={(field, value) =>
-                  setFlatState((s) => ({
-                    ...s,
-                    [a.id]: { ...s[a.id], [field]: value },
-                  }))
+      {/* The athlete list. On desktop this is the one part that scrolls (overflow-y-auto). */}
+      <div className="space-y-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        {roster.map((a) => (
+          <fieldset key={a.id} className={`${CARD} space-y-3`}>
+            <legend className="font-display px-1 text-sm font-semibold tracking-wide text-navy uppercase">
+              {a.jerseyNumber != null ? `#${a.jerseyNumber} ` : ""}
+              {a.firstName} {a.lastName}
+            </legend>
+            {isEventShape ? (
+              <EventFields
+                shape={shape as "trackAndField"}
+                events={eventsState[a.id] ?? []}
+                onChange={(events) =>
+                  setEventsState((s) => ({ ...s, [a.id]: events }))
                 }
               />
-            )
-          )}
-        </fieldset>
-      ))}
+            ) : (
+              fields && (
+                <FlatAthleteFields
+                  fields={fields}
+                  values={flatState[a.id] ?? {}}
+                  onChange={(field, value) =>
+                    setFlatState((s) => ({
+                      ...s,
+                      [a.id]: { ...s[a.id], [field]: value },
+                    }))
+                  }
+                />
+              )
+            )}
+          </fieldset>
+        ))}
+      </div>
 
       {error && (
         <p role="alert" className="text-sm text-red-600">
           {error}
         </p>
       )}
-      <button type="submit" disabled={submitting} className={PRIMARY_BUTTON}>
+      <button type="submit" disabled={submitting} className={`${PRIMARY_BUTTON} lg:shrink-0 lg:self-start`}>
         {submitting ? "Saving..." : "Submit"}
       </button>
     </form>
@@ -320,23 +328,12 @@ function buildStats(
         {
           athleteId: a.id,
           statFields: {
-            events: events.map((ev) =>
-              // Diving has no resultType toggle — always a judged score,
-              // matching buildDivingRows's expected field name
-              // (lib/db/stat-shapes.ts).
-              shape === "diving"
-                ? {
-                    eventName: ev.eventName,
-                    judgedScore: Number(ev.resultValue),
-                    ...(ev.place ? { place: Number(ev.place) } : {}),
-                  }
-                : {
-                    eventName: ev.eventName,
-                    resultType: ev.resultType,
-                    resultValue: Number(ev.resultValue),
-                    ...(ev.place ? { place: Number(ev.place) } : {}),
-                  },
-            ),
+            events: events.map((ev) => ({
+              eventName: ev.eventName,
+              resultType: ev.resultType,
+              resultValue: Number(ev.resultValue),
+              ...(ev.place ? { place: Number(ev.place) } : {}),
+            })),
           },
         },
       ];

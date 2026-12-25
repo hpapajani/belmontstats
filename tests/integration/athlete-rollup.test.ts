@@ -66,7 +66,7 @@ describe("getAthleteSeasonRollup", () => {
       firstName: "Alex",
       lastName: "Multi",
     });
-    // Tennis, not Track — Track/Outdoor Track/swimming/cross_country are
+    // Tennis, not Track — Track/Outdoor Track/cross_country are
     // all auto-synced sports as of this feature (FR-031) and can no
     // longer receive a crew's manual submitBoxScore entry at all; this
     // test is about multi-sport attribution generically, not Track

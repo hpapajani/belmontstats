@@ -38,10 +38,9 @@ describe("Tier 4 Workload 1 — Student-Fan Browsing Workflow", () => {
   });
 
   it("Step 2: Fan navigates to About page to inspect stats crew operations and project version", () => {
-    const aboutContent = fs.readFileSync(
-      path.join(projectRoot, "app/(public)/about/page.tsx"),
-      "utf-8",
-    );
+    const aboutContent = ["app/(public)/about/page.tsx", "lib/db/site-content.ts"]
+      .map((rel) => fs.readFileSync(path.join(projectRoot, rel), "utf-8"))
+      .join("\n"); // the default About text now lives in site-content.ts
 
     // Authentic humanized operations copy
     expect(aboutContent).toContain("Student managers and volunteer crews track game actions");
@@ -58,7 +57,7 @@ describe("Tier 4 Workload 1 — Student-Fan Browsing Workflow", () => {
     // Custom header photo exists
     const trackBoysHeader = path.join(
       projectRoot,
-      "public/images/teams/track-boys-header.jpg",
+      "public/images/teams/track-boys-header.webp",
     );
     expect(fs.existsSync(trackBoysHeader)).toBe(true);
 
@@ -76,8 +75,8 @@ describe("Tier 4 Workload 1 — Student-Fan Browsing Workflow", () => {
     // Distance marks
     const shotPutMark = 42.6789;
     const longJumpMark = 21.1;
-    expect(formatDistance(shotPutMark)).toBe("42.68");
-    expect(formatDistance(longJumpMark)).toBe("21.10");
+    expect(formatDistance(shotPutMark)).toBe("42'8.25\"");
+    expect(formatDistance(longJumpMark)).toBe("21'1.25\"");
 
     // Running duration
     const mileTimeSeconds = 278.456; // 4:38.46

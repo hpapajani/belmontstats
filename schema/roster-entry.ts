@@ -1,4 +1,4 @@
-import { integer, pgTable, primaryKey, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, primaryKey, uuid } from "drizzle-orm/pg-core";
 import { athlete } from "./athlete";
 import { team } from "./team";
 
@@ -19,6 +19,8 @@ export const rosterEntry = pgTable(
      * for any existing feature (stat entry keys off athleteId, not this).
      */
     jerseyNumber: integer("jersey_number"),
+    /** Live tracking: true for a goalie, so the live screen can show the GK badge. Per team, like the jersey number. */
+    isGoalie: boolean("is_goalie").notNull().default(false),
   },
   (table) => [primaryKey({ columns: [table.athleteId, table.teamId] })],
 );

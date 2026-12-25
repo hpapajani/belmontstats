@@ -10,6 +10,7 @@ import {
 } from "@/lib/errors";
 import { safeRevalidatePath } from "@/lib/cache/revalidate";
 import { formatSportLabel } from "@/lib/game/labels";
+import { parseBulkLine } from "@/lib/roster/bulk-parse";
 import { computeGrade } from "@/lib/athlete/grade";
 import type { SportName } from "@/config/school.config";
 
@@ -22,6 +23,10 @@ export interface AdminRosterEntry {
   isAlumnus: boolean;
   classYear: number | null;
   jerseyNumber: number | null;
+  /** Goalie flag (per team). Kept here so Undo after Remove can restore the exact same entry. */
+  isGoalie: boolean;
+  /** Legal audit T1.6: true = the athlete is hidden from the whole public site. */
+  isHidden: boolean;
 }
 
 /**
@@ -43,6 +48,8 @@ export async function getTeamRosterForAdmin(
       grade: athlete.grade,
       classYear: athlete.classYear,
       jerseyNumber: rosterEntry.jerseyNumber,
+      isGoalie: rosterEntry.isGoalie,
+      isHidden: athlete.isHidden,
     })
     .from(rosterEntry)
     .innerJoin(athlete, eq(rosterEntry.athleteId, athlete.id))
@@ -112,6 +119,8 @@ export interface CreateRosterEntryInput {
   reuseAthleteId: string | null;
   /** Optional, per-team (requested mid-implementation alongside the jerseyNumber column). */
   jerseyNumber?: number | null;
+  /** Only used when restoring a removed entry (Undo); normal adds leave it off. */
+  isGoalie?: boolean;
   ipAddress: string;
 }
 
@@ -154,6 +163,7 @@ export async function createRosterEntry(
       athleteId,
       teamId: input.teamId,
       jerseyNumber: input.jerseyNumber ?? null,
+      isGoalie: input.isGoalie ?? false,
     });
 
     await tx.insert(contributionRecord).values({
@@ -179,6 +189,8 @@ export interface EditRosterEntryInput {
   /** FR-001: graduation year, settable during edit as well as create. */
   classYear?: number;
   jerseyNumber?: number | null;
+  /** Legal audit T1.6: hide (true) or show (false) this athlete on the public site. */
+  isHidden?: boolean;
   ipAddress: string;
 }
 
@@ -209,6 +221,7 @@ export async function editRosterEntry(input: EditRosterEntryInput): Promise<void
       .select({
         athleteId: rosterEntry.athleteId,
         classYear: athlete.classYear,
+        isHidden: athlete.isHidden,
       })
       .from(rosterEntry)
       .innerJoin(athlete, eq(rosterEntry.athleteId, athlete.id))
@@ -228,6 +241,10 @@ export async function editRosterEntry(input: EditRosterEntryInput): Promise<void
     if (input.firstName !== undefined) athleteUpdates.firstName = input.firstName.trim();
     if (input.lastName !== undefined) athleteUpdates.lastName = input.lastName.trim();
     if (input.classYear !== undefined) athleteUpdates.classYear = input.classYear;
+    // Only counts as a hide/unhide when the value actually changes.
+    const visibilityChanged =
+      input.isHidden !== undefined && input.isHidden !== existing[0].isHidden;
+    if (input.isHidden !== undefined) athleteUpdates.isHidden = input.isHidden;
     if (input.grade !== undefined && effectiveClassYear === null) {
       validateGrade(input.grade);
       athleteUpdates.grade = input.grade;
@@ -252,11 +269,17 @@ export async function editRosterEntry(input: EditRosterEntryInput): Promise<void
       gameId: null,
       contributorName: "admin",
       action: "edit",
-      resource: `${input.teamId}:${input.athleteId}`,
+      // A hide/unhide gets its own marker so it can be found in the audit trail (T1.6).
+      resource: visibilityChanged
+        ? `${input.teamId}:${input.athleteId}:${input.isHidden ? "hide" : "unhide"}`
+        : `${input.teamId}:${input.athleteId}`,
       ipAddress: input.ipAddress,
     });
   });
   safeRevalidatePath(`/team/${input.teamId}`);
+  // A hidden athlete also disappears from (or returns to) these public pages.
+  safeRevalidatePath(`/athlete/${input.athleteId}`);
+  safeRevalidatePath("/alumni");
 }
 
 export interface SearchAthleteMatch {
@@ -332,52 +355,29 @@ export async function bulkImportRoster(
 
   const results: BulkImportLine[] = [];
   for (const line of lines) {
+    // The same pure parser the browser's preview table uses (lib/roster/bulk-parse.ts).
+    const parsed = parseBulkLine(line);
+    if (!parsed.ok) {
+      results.push({ line, status: "failed", reason: parsed.reason });
+      continue;
+    }
     try {
-      const parts = line.split(",").map((p) => p.trim());
-      if (parts.length < 2 || parts.length > 3) {
-        throw new Error('Expected "Name,ClassYear" or "Name,ClassYear,Number"');
-      }
-      const [namePart, classYearPart, jerseyPart] = parts as [
-        string,
-        string,
-        string?,
-      ];
-      const spaceIndex = namePart.lastIndexOf(" ");
-      if (spaceIndex === -1) {
-        throw new Error("Name must include first and last name");
-      }
-      const firstName = namePart.slice(0, spaceIndex).trim();
-      const lastName = namePart.slice(spaceIndex + 1).trim();
-      const classYear = Number(classYearPart);
-      let jerseyNumber: number | null = null;
-      if (jerseyPart !== undefined && jerseyPart.length > 0) {
-        jerseyNumber = Number(jerseyPart);
-        if (!Number.isInteger(jerseyNumber)) {
-          throw new Error("Jersey number must be a whole number");
-        }
-      }
-
-      validateName(firstName, lastName);
-      validateClassYear(classYear);
-
       const { athleteId } = await createRosterEntry({
         teamId,
-        firstName,
-        lastName,
-        classYear,
+        firstName: parsed.firstName,
+        lastName: parsed.lastName,
+        classYear: parsed.classYear,
         reuseAthleteId: null,
-        jerseyNumber,
+        jerseyNumber: parsed.jerseyNumber,
         ipAddress,
       });
       results.push({ line, status: "added", athleteId });
     } catch (error) {
-      const reason =
-        error instanceof EmptyNameError || error instanceof InvalidClassYearError
-          ? error.userMessage
-          : error instanceof Error
-            ? error.message
-            : "Invalid line";
-      results.push({ line, status: "failed", reason });
+      results.push({
+        line,
+        status: "failed",
+        reason: error instanceof Error ? error.message : "Invalid line",
+      });
     }
   }
   return results;

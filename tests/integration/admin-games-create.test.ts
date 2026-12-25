@@ -93,7 +93,7 @@ describe("POST /api/admin/games", () => {
     const [row] = await db.select().from(game).where(eq(game.id, body.gameId));
     expect(row?.eventName).toBe("Belmont Invitational");
     expect(row?.opponent).toBe("Reggie Lewis Center");
-    expect(row?.startTime).toBe("9:30 AM");
+    expect(row?.startTime).toBe("09:30"); // stored as 24-hour HH:MM
     expect(row?.teamScore).toBe(65);
     expect(row?.opponentScore).toBe(50);
   });
@@ -112,5 +112,23 @@ describe("POST /api/admin/games", () => {
       cookie,
     );
     expect(second.status).toBe(409);
+  });
+
+  it("a Meet needs an event name (400 without one), but the opponent may stay blank (dual meets)", async () => {
+    const teamId = await seedTeam();
+    const noName = await createGame({ kind: "meet", teamId, date: "2026-10-21", homeAway: "home", opponent: "Newton" }, buildSessionCookieValue());
+    expect(noName.status).toBe(400);
+    const ok = await createGame({ kind: "meet", teamId, eventName: "Middlesex Relays", date: "2026-10-21", homeAway: "home" }, buildSessionCookieValue());
+    expect(ok.status).toBe(201);
+    const [row] = await db.select().from(game).where(eq(game.id, (await ok.json()).gameId));
+    expect(row?.eventName).toBe("Middlesex Relays");
+    expect(row?.opponent).toBe("Middlesex Relays"); // falls back to the event name
+  });
+
+  it("stores the start time in one format (24-hour HH:MM) whatever was typed", async () => {
+    const teamId = await seedTeam();
+    const res = await createGame({ teamId, opponent: "Weston", date: "2026-10-22", homeAway: "away", startTime: "3:30 PM" }, buildSessionCookieValue());
+    const [row] = await db.select().from(game).where(eq(game.id, (await res.json()).gameId));
+    expect(row?.startTime).toBe("15:30");
   });
 });

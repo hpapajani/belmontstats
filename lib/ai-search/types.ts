@@ -175,12 +175,15 @@ export interface ContextEntry {
   gameId?: string;
 }
 
-export type AnswerKind = "router" | "judgment" | "decline" | "limit" | "clarify";
+/** "ai" = Gemini-only mode: the answer is Markdown written by Gemini (see lib/ai-search/gemini-answer.ts). */
+export type AnswerKind = "router" | "judgment" | "decline" | "limit" | "clarify" | "ai";
 
 export interface Answer {
   kind: AnswerKind;
-  /** The sentence (or notice paragraph) above the widget. */
+  /** The sentence (or notice paragraph) above the widget. Empty for "ai" answers, which use `markdown`. */
   sentence: Seg[];
+  /** "ai" answers only: Gemini's reply as Markdown. The chat page renders it. */
+  markdown?: string;
   /** Secondary notice line for `limit` answers. */
   detail?: string;
   widget: Widget | null;

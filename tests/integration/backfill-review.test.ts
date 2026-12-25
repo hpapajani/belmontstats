@@ -15,7 +15,7 @@ import { resetDb } from "../helpers/db";
 import { seedGame } from "../helpers/seed";
 
 /**
- * Gate 4 finding (2026-09-14): the 2025-26 historical teams a MileSplit
+ * Gate 4 finding (2026-09-14): the 2025-26 historical teams a Athletic.net
  * backfill attaches results to have no roster, so every reported name is
  * unmatched. Covers the admin review flow that resolves those names
  * (schema/pending-result.ts, lib/db/backfill-review.ts).

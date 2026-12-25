@@ -5,7 +5,11 @@ import { schoolConfig } from "@/config/school.config";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: `${schoolConfig.name} Stats`,
+    // Kept short ("Belmont Stats", 13 characters) so it fits under the
+    // home-screen icon.
     short_name: `${schoolConfig.name} Stats`,
+    // T1.15: shown on app-install screens, so it carries the disclaimer.
+    description: `Unofficial stats for ${schoolConfig.name} varsity sports. ${schoolConfig.affiliationDisclaimer}`,
     start_url: "/",
     display: "standalone",
     background_color: "#0b1220",

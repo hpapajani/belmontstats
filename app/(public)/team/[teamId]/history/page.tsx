@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getTeamSchedule, getTeamSeasonHistory } from "@/lib/db/public-reads";
 import { formatSportLabel } from "@/lib/game/labels";
 import { SportIconBadge } from "@/components/sport-icon-badge";
+import { CoverageNote } from "@/components/coverage-note";
 
 export const revalidate = 300;
 
@@ -74,6 +75,8 @@ export default async function ProgramHistoryPage({
           </ul>
         )}
       </section>
+      {/* Legal audit T1.18 (F27): records cover only recorded games. */}
+      <CoverageNote className="px-1" />
     </main>
   );
 }

@@ -13,6 +13,8 @@ export interface EntryPageAthlete {
   firstName: string;
   lastName: string;
   jerseyNumber: number | null;
+  /** Live tracking: shows the GK badge on this player's tile. */
+  isGoalie: boolean;
 }
 
 export interface EntryPageData {
@@ -35,6 +37,8 @@ export interface EntryPageData {
  */
 export async function getEntryPageData(
   gameId: string,
+  /** Admin override: show the entry screen even when entry is switched off for this game. */
+  asAdmin = false,
 ): Promise<EntryPageData | null> {
   const rows = await db
     .select({
@@ -60,7 +64,7 @@ export async function getEntryPageData(
     gameRow.date,
     sport,
   );
-  if (!canEnterStats(effectiveStatus, sport)) {
+  if (!asAdmin && !canEnterStats(effectiveStatus, sport)) {
     return null;
   }
 
@@ -70,6 +74,7 @@ export async function getEntryPageData(
       firstName: athlete.firstName,
       lastName: athlete.lastName,
       jerseyNumber: rosterEntry.jerseyNumber,
+      isGoalie: rosterEntry.isGoalie,
     })
     .from(rosterEntry)
     .innerJoin(athlete, eq(rosterEntry.athleteId, athlete.id))

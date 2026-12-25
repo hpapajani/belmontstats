@@ -1,3 +1,4 @@
+import { FitText } from "@/components/fit-text";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
@@ -72,10 +73,11 @@ function TeamLink({ team }: { team: TeamListing | null }) {
   return (
     <Link
       href={`/team/${team.teamId}`}
-      className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-ctl bg-raise px-2.5 transition-colors hover:bg-track"
+      className="press flex min-h-14 min-w-0 items-center gap-2 rounded-ctl bg-raise px-2.5 transition-colors hover:bg-track sm:gap-2.5 sm:px-2.5"
     >
-      <SportIconBadge sport={team.sport} gender={team.gender} size="sm" colored={false} />
-      <span className="min-w-0 font-semibold">{formatSportName(team.sport)}</span>
+      <SportIconBadge sport={team.sport} gender={team.gender} size="md" colored={false} />
+      {/* one line always: shrinks only as much as needed to fit the button */}
+      <FitText className="font-semibold" max={17} min={11}>{formatSportName(team.sport)}</FitText>
     </Link>
   );
 }

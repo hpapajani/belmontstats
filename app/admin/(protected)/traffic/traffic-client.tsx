@@ -1,353 +1,216 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import type {
-  TrafficSummary,
-  VisitedTeamMetric,
-  RecentViewItem,
-  LiveUpdateGateStatus,
-} from "@/lib/db/traffic";
-import { formatDisplayDate } from "@/lib/game/format-date";
+import { AdminPage, AdminSection } from "@/components/admin/page-template";
+import { EmptyState } from "@/components/admin/empty-state";
+import { RefreshButton } from "../games/refresh-button";
+import type { FanOverview, LiveUpdateGateStatus, RecentViewItem, TopGame, VisitedTeamMetric } from "@/lib/db/traffic";
+import { describePath } from "@/lib/db/traffic-format";
+import { formatShortDay, formatWhen } from "@/lib/admin/format";
+import { formatSportLabel } from "@/lib/game/labels";
+import type { Gender, SportName } from "@/config/school.config";
 
-interface TrafficClientProps {
-  summary: TrafficSummary;
-  visitedTeams: VisitedTeamMetric[];
-  recentViews: RecentViewItem[];
-  gateStatus: LiveUpdateGateStatus;
+/** "Girls Soccer" from raw database values; falls back to the raw text if it is not a known sport. */
+function teamName(sport: string, gender: string): string {
+  return formatSportLabel(sport as SportName, gender as Gender);
+}
+
+/** Change versus the previous 30 days, in words: "up 12%", "down 5%", "no change", or "new". */
+function compare(cur: number, prev: number): string {
+  if (prev === 0) return cur === 0 ? "No visits in either period" : "Up from none in the 30 days before";
+  // A tiny earlier number makes a percentage meaningless (1 to 318 is "31700%"), so show the count instead.
+  if (prev < 10) return `${cur >= prev ? "Up" : "Down"} from ${prev} ${prev === 1 ? "visit" : "visits"} in the 30 days before`;
+  const pct = Math.round(((cur - prev) / prev) * 100);
+  if (pct === 0) return "No change from the 30 days before";
+  return `${pct > 0 ? "Up" : "Down"} ${Math.abs(pct)}% from the 30 days before`;
+}
+
+/** The 30-day line, drawn by hand as an SVG (no chart library needed for one line). */
+function TrendLine({ trend }: { trend: FanOverview["trend"] }) {
+  const w = 600;
+  const h = 120;
+  const max = Math.max(1, ...trend.map((t) => t.views));
+  const x = (i: number) => (i / (trend.length - 1)) * w;
+  const y = (v: number) => h - 8 - (v / max) * (h - 16);
+  const points = trend.map((t, i) => `${x(i).toFixed(1)},${y(t.views).toFixed(1)}`).join(" ");
+  const first = trend[0]!;
+  const last = trend[trend.length - 1]!;
+  return (
+    <figure>
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Fan visits per day, ${formatShortDay(first.day)} to ${formatShortDay(last.day)}. Busiest day: ${max} visits.`} preserveAspectRatio="none" className="h-32 w-full text-link">
+        <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <figcaption className="t-label flex justify-between">
+        <span>{formatShortDay(first.day)}</span>
+        <span>Busiest day: {max}</span>
+        <span>{formatShortDay(last.day)}</span>
+      </figcaption>
+    </figure>
+  );
 }
 
 export function TrafficClient({
-  summary,
-  visitedTeams,
+  overview,
+  topGames,
+  topTeams,
   recentViews,
   gateStatus,
-}: TrafficClientProps) {
-  const router = useRouter();
-  const [filter, setFilter] = useState<"all" | "fan" | "crew">("all");
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const filteredViews = recentViews.filter((view) => {
-    if (filter === "all") return true;
-    return view.viewType === filter;
-  });
-
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    router.refresh();
-    setTimeout(() => setIsRefreshing(false), 600);
-  };
+  renderedAt,
+}: {
+  renderedAt: string;
+  overview: FanOverview;
+  topGames: TopGame[];
+  topTeams: VisitedTeamMetric[];
+  recentViews: RecentViewItem[];
+  gateStatus: LiveUpdateGateStatus;
+}) {
+  const [filter, setFilter] = useState<"all" | "fan" | "crew">("fan");
+  const shown = recentViews.filter((v) => filter === "all" || v.viewType === filter);
+  const now = new Date();
 
   return (
-    <div className="space-y-8">
-      {/* Top Header / Refresh Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="athletic-title text-2xl font-bold text-navy dark:text-white">
-            Traffic & Analytics
-          </h1>
-          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            Privacy-safe telemetry distinguishing public fans from volunteer stat crew.
-          </p>
-        </div>
-        <button
-          onClick={handleRefresh}
-          disabled={isRefreshing}
-          className="inline-flex items-center gap-2 self-start rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold tracking-wider text-navy uppercase shadow-xs transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
-        >
-          <span
-            className={`h-3 w-3 rounded-full border-2 border-navy border-t-transparent dark:border-white ${
-              isRefreshing ? "animate-spin" : ""
-            }`}
-          />
-          {isRefreshing ? "Refreshing..." : "Refresh Data"}
-        </button>
-      </div>
-
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-xs font-semibold tracking-wider text-gray-500 uppercase dark:text-gray-400">
-            Total Views
-          </p>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-navy dark:text-white">
-              {summary.totalViews.toLocaleString()}
-            </span>
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              {summary.uniqueVisitors.toLocaleString()} unique
-            </span>
-          </div>
-          <div className="mt-3 flex gap-2 text-xs text-gray-600 dark:text-gray-400">
-            <span>24h: {summary.viewsPast24h}</span>
-            <span>·</span>
-            <span>7d: {summary.viewsPast7d}</span>
-            <span>·</span>
-            <span>30d: {summary.viewsPast30d}</span>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-xs font-semibold tracking-wider text-navy uppercase dark:text-gray-300">
-            Public Fan Views
-          </p>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-navy dark:text-blue-400">
-              {summary.fanViews.toLocaleString()}
-            </span>
-            <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-bold text-navy dark:bg-blue-950 dark:text-blue-300">
-              {summary.fanPercentage}%
-            </span>
-          </div>
-          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-            Home, team schedules, box scores & search
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-xs font-semibold tracking-wider text-maroon uppercase dark:text-maroon-light">
-            Stat Crew Entries
-          </p>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-maroon dark:text-red-400">
-              {summary.crewViews.toLocaleString()}
-            </span>
-            <span className="rounded-full bg-maroon/10 px-2.5 py-0.5 text-xs font-bold text-maroon dark:bg-red-950 dark:text-red-300">
-              {summary.crewPercentage}%
-            </span>
-          </div>
-          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-            PIN-protected game entry forms (/entry/*)
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900">
-          <p className="text-xs font-semibold tracking-wider text-amber-700 uppercase dark:text-amber-400">
-            Live-Update Gate Status
-          </p>
-          <div className="mt-2 flex items-baseline justify-between">
-            <span className="text-3xl font-extrabold text-amber-800 dark:text-amber-300">
-              {gateStatus.maxUniqueViewers} / {gateStatus.threshold}
-            </span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                gateStatus.gatePassed
-                  ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
-                  : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
-              }`}
-            >
-              {gateStatus.gatePassed ? "Passed" : "Evaluating"}
-            </span>
-          </div>
-          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
-            Peak unique fan viewers for a single game
-          </p>
-        </div>
-      </div>
-
-      {/* Live-Update Gate Tracking Card (TODOS.md evaluation) */}
-      <section className="rounded-2xl border border-amber-200 bg-amber-50/50 p-6 shadow-xs dark:border-amber-900/40 dark:bg-amber-950/20">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200 pb-4 dark:border-amber-900/40">
-          <div>
-            <h2 className="font-display text-base font-semibold tracking-wider text-amber-900 uppercase dark:text-amber-200">
-              Live In-Game Box Score Gate Evaluation
-            </h2>
-            <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
-              Requirement: 30+ unique non-crew viewers visit box score within 24h of game.
-            </p>
-          </div>
-          <div className="text-right">
-            <span className="text-xs font-medium text-amber-900 dark:text-amber-200">
-              {gateStatus.gamesMeetingThreshold} of {gateStatus.gamesTracked} games hit 30+ viewers
-            </span>
-          </div>
-        </div>
-
-        {gateStatus.gameBreakdown.length === 0 ? (
-          <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">
-            No box score views recorded yet. Telemetry will automatically track fan views on game days.
-          </p>
+    <AdminPage title="Traffic" action={<RefreshButton renderedAt={renderedAt} />}>
+      <AdminSection title="Fan visits, last 30 days" note="Visits to the public site. Stat crew entering scores are not counted.">
+        {overview.fanViews30d === 0 && overview.fanViewsPrev30d === 0 ? (
+          <EmptyState message="No visits yet in the last 30 days." />
         ) : (
-          <div className="mt-4 space-y-3">
-            {gateStatus.gameBreakdown.slice(0, 5).map((game) => (
-              <div
-                key={game.gameId}
-                className="rounded-xl border border-amber-200/60 bg-white p-3.5 shadow-xs dark:border-gray-800 dark:bg-gray-900"
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-baseline gap-x-8 gap-y-1">
+              <p>
+                <span className="t-number">{overview.fanViews30d.toLocaleString()}</span> <span className="t-body text-muted">visits</span>
+              </p>
+              <p>
+                <span className="t-number">{overview.uniqueViewers30d.toLocaleString()}</span> <span className="t-body text-muted">different visitors</span>
+              </p>
+              <p className="t-body text-muted">{compare(overview.fanViews30d, overview.fanViewsPrev30d)}</p>
+            </div>
+            <TrendLine trend={overview.trend} />
+          </div>
+        )}
+      </AdminSection>
+
+      <AdminSection title="Top games this week" note="Box scores fans opened the most in the last 7 days.">
+        {topGames.length === 0 ? (
+          <EmptyState message="No box score visits this week." />
+        ) : (
+          <div className="table-scroll relative overflow-x-auto">
+            <table className="t-body w-full text-left">
+              <thead>
+                <tr>
+                  <th scope="col" className="t-th py-2 pr-4">Game</th>
+                  <th scope="col" className="t-th py-2 pr-4">Date</th>
+                  <th scope="col" className="t-th py-2 text-right">Visits</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topGames.map((g) => (
+                  <tr key={g.gameId} className="border-t border-line">
+                    <td className="py-2 pr-4">{teamName(g.sport, g.gender)} vs {g.opponent}</td>
+                    <td className="py-2 pr-4">{g.date ? formatShortDay(g.date) : "—"}</td>
+                    <td className="py-2 text-right tabular-nums">{g.views.toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </AdminSection>
+
+      <AdminSection title="Top teams" note="Team pages fans opened the most in the last 30 days.">
+        {topTeams.length === 0 ? (
+          <EmptyState message="No team page visits in the last 30 days." />
+        ) : (
+          <div className="table-scroll relative overflow-x-auto">
+            <table className="t-body w-full text-left">
+              <thead>
+                <tr>
+                  <th scope="col" className="t-th py-2 pr-4">Team</th>
+                  <th scope="col" className="t-th py-2 pr-4">Season</th>
+                  <th scope="col" className="t-th py-2 text-right">Visits</th>
+                  <th scope="col" className="t-th py-2 text-right">Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                {topTeams.map((t) => (
+                  <tr key={t.teamId} className="border-t border-line">
+                    <td className="py-2 pr-4">{teamName(t.sport, t.gender)}</td>
+                    <td className="py-2 pr-4 text-muted">{t.seasonLabel}</td>
+                    <td className="py-2 text-right tabular-nums">{t.viewCount.toLocaleString()}</td>
+                    <td className="py-2 text-right tabular-nums text-muted">{t.percentage}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </AdminSection>
+
+      <AdminSection
+        title="Recent visits"
+        aside={
+          <div role="group" aria-label="Show visits from" className="flex gap-1">
+            {(["fan", "crew", "all"] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={filter === f}
+                onClick={() => setFilter(f)}
+                className={`t-button min-h-11 rounded-ctl px-3 ${filter === f ? "bg-raise font-semibold" : "text-muted hover:bg-raise"}`}
               >
-                <div className="flex items-center justify-between text-sm font-semibold text-navy dark:text-white">
-                  <span>
-                    {game.gender} {game.sport} vs {game.opponent}
-                  </span>
-                  <span className="font-mono text-xs text-gray-500 dark:text-gray-400">
-                    {formatDisplayDate(game.date)}
-                  </span>
-                </div>
-                <div className="mt-2 flex items-center gap-3">
-                  <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        game.metThreshold ? "bg-green-600" : "bg-amber-500"
-                      }`}
-                      style={{ width: `${game.progressPct}%` }}
-                    />
-                  </div>
-                  <span className="min-w-16 text-right font-mono text-xs font-bold text-navy dark:text-gray-200">
-                    {game.uniqueFanViewers} / 30 ({game.progressPct}%)
-                  </span>
-                </div>
-              </div>
+                {f === "fan" ? "Fans" : f === "crew" ? "Stat crew" : "Everyone"}
+              </button>
             ))}
           </div>
-        )}
-      </section>
-
-      {/* Most Visited Teams */}
-      <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
-        <h2 className="font-display text-base font-semibold tracking-wider text-navy uppercase dark:text-white">
-          Most Visited Teams
-        </h2>
-        <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-          Ranked by telemetry page views across team roster, schedule, and history pages.
-        </p>
-
-        {visitedTeams.length === 0 ? (
-          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
-            No team page views recorded yet.
-          </p>
+        }
+      >
+        {shown.length === 0 ? (
+          <EmptyState message="No recent visits to show." />
         ) : (
-          <div className="mt-4 overflow-x-auto overscroll-x-contain rounded-xl border border-gray-200 dark:border-gray-800">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold tracking-wider text-navy uppercase dark:border-gray-800 dark:bg-gray-800 dark:text-gray-200">
+          <div className="table-scroll relative overflow-x-auto">
+            <table className="t-body w-full text-left">
+              <thead>
                 <tr>
-                  <th className="px-4 py-3">Team</th>
-                  <th className="px-4 py-3">Season</th>
-                  <th className="px-4 py-3 text-right">Views</th>
-                  <th className="px-4 py-3 text-right">Share</th>
+                  <th scope="col" className="t-th py-2 pr-4">When</th>
+                  <th scope="col" className="t-th py-2 pr-4">Page</th>
+                  <th scope="col" className="t-th py-2">Who</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                {visitedTeams.map((team) => (
-                  <tr
-                    key={team.teamId}
-                    className="hover:bg-gray-50/50 dark:hover:bg-gray-800/40"
-                  >
-                    <td className="px-4 py-3 font-semibold text-navy capitalize dark:text-white">
-                      {team.gender} {team.sport.replace("_", " ")}
-                    </td>
-                    <td className="px-4 py-3 text-gray-600 dark:text-gray-400">
-                      {team.seasonLabel}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-navy dark:text-gray-200">
-                      {team.viewCount.toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono text-gray-500 dark:text-gray-400">
-                      {team.percentage}%
-                    </td>
+              <tbody>
+                {shown.map((v) => (
+                  <tr key={v.id} className="border-t border-line">
+                    <td className="py-2 pr-4 whitespace-nowrap">{formatWhen(new Date(v.timestamp), now)}</td>
+                    <td className="py-2 pr-4">{describePath(v.path)}</td>
+                    <td className="py-2 text-muted">{v.viewType === "crew" ? "Stat crew" : "Fan"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-      </section>
+      </AdminSection>
 
-      {/* Recent Page Views with Filters */}
-      <section className="rounded-2xl border border-gray-100 bg-white p-4 shadow-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-base font-semibold tracking-wider text-navy uppercase dark:text-white">
-              Recent Page Views
-            </h2>
-            <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
-              Live stream of recent anonymous visits.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1 rounded-lg border border-gray-200 p-1 dark:border-gray-700">
-            <button
-              onClick={() => setFilter("all")}
-              className={`min-h-10 rounded-md px-3 py-1 text-xs font-semibold tracking-wide uppercase transition ${
-                filter === "all"
-                  ? "bg-navy text-white shadow-xs dark:bg-maroon"
-                  : "text-gray-600 hover:text-navy dark:text-gray-400 dark:hover:text-white"
-              }`}
-            >
-              All ({recentViews.length})
-            </button>
-            <button
-              onClick={() => setFilter("fan")}
-              className={`min-h-10 rounded-md px-3 py-1 text-xs font-semibold tracking-wide uppercase transition ${
-                filter === "fan"
-                  ? "bg-navy text-white shadow-xs dark:bg-maroon"
-                  : "text-gray-600 hover:text-navy dark:text-gray-400 dark:hover:text-white"
-              }`}
-            >
-              Fan
-            </button>
-            <button
-              onClick={() => setFilter("crew")}
-              className={`min-h-10 rounded-md px-3 py-1 text-xs font-semibold tracking-wide uppercase transition ${
-                filter === "crew"
-                  ? "bg-navy text-white shadow-xs dark:bg-maroon"
-                  : "text-gray-600 hover:text-navy dark:text-gray-400 dark:hover:text-white"
-              }`}
-            >
-              Crew
-            </button>
-          </div>
+      {/* The Live-Update Gate is a developer decision aid, not something the admin acts on: one collapsed section. */}
+      <details className="border-t border-line py-5">
+        <summary className="t-section cursor-pointer">Developer: live-update gate</summary>
+        <div className="mt-3 space-y-3">
+          <p className="t-body text-muted">
+            Goal: 30 or more different fans open a box score within 24 hours of a game, in at least 5 games. {gateStatus.gamesMeetingThreshold} of {gateStatus.gamesTracked} tracked games
+            have reached 30. Status: {gateStatus.gatePassed ? "passed" : "still evaluating"}. Peak for one game: {gateStatus.maxUniqueViewers} of {gateStatus.threshold}.
+          </p>
+          {gateStatus.gameBreakdown.length === 0 ? (
+            <p className="t-body text-muted">No box score views recorded yet.</p>
+          ) : (
+            <ul>
+              {gateStatus.gameBreakdown.slice(0, 5).map((g) => (
+                <li key={g.gameId} className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-2">
+                  <span className="t-body">{teamName(g.sport, g.gender)} vs {g.opponent}</span>
+                  <span className="t-body tabular-nums">{g.uniqueFanViewers} of 30 ({g.progressPct}%)</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-
-        {filteredViews.length === 0 ? (
-          <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">
-            No page views match the selected filter.
-          </p>
-        ) : (
-          <div className="mt-4 overflow-x-auto overscroll-x-contain rounded-xl border border-gray-200 dark:border-gray-800">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold tracking-wider text-navy uppercase dark:border-gray-800 dark:bg-gray-800 dark:text-gray-200">
-                <tr>
-                  <th className="px-4 py-3">Path</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Visitor Token</th>
-                  <th className="px-4 py-3 text-right">Timestamp</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 font-mono text-xs dark:divide-gray-800">
-                {filteredViews.map((view) => (
-                  <tr
-                    key={view.id}
-                    className="hover:bg-gray-50/50 dark:hover:bg-gray-800/40"
-                  >
-                    <td className="px-4 py-3 font-semibold text-navy truncate max-w-xs dark:text-gray-200">
-                      {view.path}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold uppercase ${
-                          view.viewType === "crew"
-                            ? "bg-maroon/10 text-maroon dark:bg-red-950 dark:text-red-300"
-                            : "bg-blue-50 text-navy dark:bg-blue-950 dark:text-blue-300"
-                        }`}
-                      >
-                        {view.viewType}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-gray-500 dark:text-gray-400">
-                      {view.userAgentHash ? `${view.userAgentHash.slice(0, 10)}…` : "—"}
-                    </td>
-                    <td className="px-4 py-3 text-right text-gray-500 dark:text-gray-400">
-                      {new Date(view.timestamp).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                        second: "2-digit",
-                      })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-    </div>
+      </details>
+    </AdminPage>
   );
 }

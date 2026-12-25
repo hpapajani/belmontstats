@@ -10,8 +10,8 @@ export default function AdminLoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-navy px-4">
-      <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white p-8 shadow-xl">
-        <div className="mb-6 flex justify-center text-navy">
+      <div className="w-full max-w-sm rounded-panel border border-line bg-panel p-8 text-fg shadow-xl">
+        <div className="mb-6 flex justify-center text-link">
           <Link
             href="/"
             aria-label="Return to Belmont Stats home"
@@ -20,13 +20,13 @@ export default function AdminLoginPage() {
             <Logo size={44} />
           </Link>
         </div>
-        <h1 className="mb-4 text-center text-lg font-bold text-navy">
-          Admin Login
+        <h1 className="mb-4 t-page-title text-center">
+          Admin login
         </h1>
         <form action={formAction} className="space-y-4">
           <label
             htmlFor="secret"
-            className="flex flex-col gap-1 text-xs font-semibold text-gray-600"
+            className="t-label flex flex-col gap-1"
           >
             Password
             <input
@@ -35,7 +35,7 @@ export default function AdminLoginPage() {
               type="password"
               required
               autoFocus
-              className="min-h-12 rounded-lg border border-gray-200 bg-gray-50 px-4 text-base outline-none focus:border-maroon"
+              className="min-h-12 rounded-ctl border border-muted bg-raise px-4 text-[15px] text-fg"
             />
           </label>
           <button
@@ -47,7 +47,7 @@ export default function AdminLoginPage() {
           </button>
         </form>
         {error && (
-          <p role="alert" className="mt-4 text-center text-sm text-red-600">
+          <p role="alert" className="t-body mt-4 text-center text-danger">
             {error}
           </p>
         )}

@@ -232,12 +232,12 @@ describe("Tier 3 Combination 5 — Search Suggestions & Team Page Route Coordina
   it("verifies team page displays header image and 2-decimal rounded distance stats", () => {
     // Distance mark in track box score
     const mark = 18.456;
-    expect(formatDistance(mark)).toBe("18.46");
+    expect(formatDistance(mark)).toBe("18'5.5\"");
 
     // Header image mapping for Boys Track & Field
     const trackBoysHeader = path.join(
       projectRoot,
-      "public/images/teams/track-boys-header.jpg",
+      "public/images/teams/track-boys-header.webp",
     );
     expect(fs.existsSync(trackBoysHeader)).toBe(true);
   });

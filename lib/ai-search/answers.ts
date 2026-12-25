@@ -7,8 +7,6 @@ import { gameStatVolleyball } from "@/schema/stats/volleyball";
 import { gameStatDiamond } from "@/schema/stats/diamond";
 import { gameStatRugby } from "@/schema/stats/rugby";
 import { gameStatTrackField } from "@/schema/stats/track-field";
-import { gameStatSwimming } from "@/schema/stats/swimming";
-import { gameStatDiving } from "@/schema/stats/diving";
 import { schoolYearWindow } from "./events";
 import { bestPerAthlete, buildEvent, noEventResults, type EventGroup, type MarkType } from "./event-templates";
 import { getTeamSchedule, type TeamScheduleData } from "@/lib/db/public-reads";
@@ -86,7 +84,7 @@ export async function loadTeamStats(teamId: string, shape: StatShape, schedule: 
     .from(table)
     .innerJoin(game, eq(table.gameId, game.id))
     .innerJoin(athlete, eq(table.athleteId, athlete.id))
-    .where(and(eq(game.teamId, teamId), isNull(game.deletedAt)))) as unknown as Array<Record<string, unknown>>;
+    .where(and(eq(game.teamId, teamId), isNull(game.deletedAt), eq(athlete.isHidden, false)))) as unknown as Array<Record<string, unknown>>;
 
   const byAthlete = new Map<string, TeamStatRow>();
   const games = new Set<string>();
@@ -342,7 +340,7 @@ function seasonLine(shape: StatShape, summary: PlayerSummary): string {
 
 /**
  * Two athletes where at least one plays a time-and-mark sport (track, cross
- * country, swimming, diving): compared in code from the season rollup, with no
+ * country): compared in code from the season rollup, with no
  * model call. Two log sports get a shared-event comparison; anything else is
  * shown side by side and not ranked.
  */
@@ -406,6 +404,11 @@ export async function answerShape(p: Parsed, question: string, deps: Deps): Prom
   if (p.shape === "player") return answerPlayer(p, question, deps);
 
   // ------------------------------------------------- compare (athletes)
+  if (p.shape === "compare" && p.athletes.length === 1 && p.ambiguousAthletes.length > 1) {
+    const r = await resolveAmbiguousPartner(p, index);
+    if (r && "ask" in r) return r.ask;
+    if (r) p = { ...p, athletes: r.athletes, ambiguousAthletes: [] };
+  }
   if (p.shape === "compare" && p.athletes.length >= 2) {
     const picked = await pickTeamPair(p.athletes[0]!, p.athletes[1]!, index);
     if (!picked) return clarifyNoRoster(p.athletes[0]!, p.athletes[1]!, index);
@@ -497,6 +500,7 @@ export async function answerShape(p: Parsed, question: string, deps: Deps): Prom
   }
 
   const tm = p.team!;
+  if (p.shape === "roster" && p.seasonWord === "last") return answerPastRoster(p, tm, question, deps);
   const schedule = await getTeamSchedule(tm.id);
   if (!schedule) return declineAnswer(index);
   const games = toSched(schedule);
@@ -537,6 +541,34 @@ export async function answerShape(p: Parsed, question: string, deps: Deps): Prom
   }
 }
 
+/** "Who was on the roster last year?": one query for the same sport and gender in the previous school year. No model call. */
+async function answerPastRoster(p: Parsed, tm: IndexTeam, question: string, deps: Deps): Promise<Answer> {
+  const window = schoolYearWindow(new Date(), 1);
+  const rows = await db
+    .select({
+      id: athlete.id,
+      firstName: athlete.firstName,
+      lastName: athlete.lastName,
+      jerseyNumber: rosterEntry.jerseyNumber,
+      seasonLabel: season.label,
+    })
+    .from(team)
+    .innerJoin(season, eq(team.seasonId, season.id))
+    .innerJoin(rosterEntry, eq(rosterEntry.teamId, team.id))
+    .innerJoin(athlete, eq(rosterEntry.athleteId, athlete.id))
+    .where(and(eq(team.sport, tm.sport), eq(team.gender, tm.gender), gte(season.startDate, window.from), lt(season.startDate, window.to), eq(athlete.isHidden, false)));
+  const built = buildRoster({ label: tm.label, seasonLabel: rows[0]?.seasonLabel ?? window.label, roster: rows });
+  return finish(built, {
+    parsed: p,
+    team: tm,
+    question,
+    deps,
+    shareable: true,
+    source: { label: `${tm.label} roster`, href: `/team/${tm.id}` },
+    context: { shape: "roster", teamId: tm.id },
+  });
+}
+
 function clarifyCompare(index: NameIndex): Answer {
   return {
     kind: "clarify",
@@ -546,6 +578,36 @@ function clarifyCompare(index: NameIndex): Answer {
     shareQuery: null,
     chips: finalizeChips([...compareChips(index), ...defaultChips(index)], index, null, true),
     context: null,
+  };
+}
+
+/**
+ * One athlete named plus a shared name ("aaron or henry p"): pick the candidate who
+ * shares a sport with the named athlete. Returns the pair when that is unique, otherwise
+ * a question listing the candidates by full name.
+ */
+export async function resolveAmbiguousPartner(p: Parsed, index: NameIndex): Promise<{ athletes: IndexAthlete[] } | { ask: Answer } | null> {
+  if (p.athletes.length !== 1 || p.ambiguousAthletes.length < 2) return null;
+  const known = p.athletes[0]!;
+  const [knownTeams, ...candTeams] = await Promise.all([known, ...p.ambiguousAthletes].map((x) => loadAthleteTeams(x.id, index)));
+  const sports = new Set(knownTeams!.map((x) => x.sport));
+  const sameSport = p.ambiguousAthletes.filter((_, i) => candTeams[i]!.some((x) => sports.has(x.sport)));
+  if (sameSport.length === 1) return { athletes: [known, sameSport[0]!] };
+  const options = sameSport.length > 1 ? sameSport : p.ambiguousAthletes;
+  const label = (a: IndexAthlete) => {
+    const ts = candTeams[p.ambiguousAthletes.indexOf(a)]!;
+    return ts.length ? `${a.name} (${ts.map((x) => x.label).join(", ")})` : a.name;
+  };
+  return {
+    ask: {
+      kind: "clarify",
+      sentence: [t(`Which one do you mean: ${options.map(label).join(" or ")}?`)],
+      widget: null,
+      source: null,
+      shareQuery: null,
+      chips: options.slice(0, 3).map((a) => `Who is better, ${a.name} or ${known.name}?`),
+      context: null,
+    },
   };
 }
 
@@ -765,33 +827,16 @@ async function loadEventRows(names: string[], window: { from: string; to: string
     seasonLabel: season.label,
     seasonStart: season.startDate,
   };
-  const [track, swim, dive] = await Promise.all([
-    db
+  // Swim & dive removed 2026-12-12 (legal audit T2.10): only track events remain.
+  const track = await db
       .select({ ...common, eventName: gameStatTrackField.eventName, value: gameStatTrackField.resultValue, rtype: gameStatTrackField.resultType, place: gameStatTrackField.place })
       .from(gameStatTrackField)
       .innerJoin(game, eq(gameStatTrackField.gameId, game.id))
       .innerJoin(team, eq(game.teamId, team.id))
       .innerJoin(season, eq(team.seasonId, season.id))
       .innerJoin(athlete, eq(gameStatTrackField.athleteId, athlete.id))
-      .where(and(inArray(gameStatTrackField.eventName, names), ...extra)),
-    db
-      .select({ ...common, eventName: gameStatSwimming.eventName, value: gameStatSwimming.timeSeconds, place: gameStatSwimming.place })
-      .from(gameStatSwimming)
-      .innerJoin(game, eq(gameStatSwimming.gameId, game.id))
-      .innerJoin(team, eq(game.teamId, team.id))
-      .innerJoin(season, eq(team.seasonId, season.id))
-      .innerJoin(athlete, eq(gameStatSwimming.athleteId, athlete.id))
-      .where(and(inArray(gameStatSwimming.eventName, names), ...extra)),
-    db
-      .select({ ...common, eventName: gameStatDiving.eventName, value: gameStatDiving.judgedScore, place: gameStatDiving.place })
-      .from(gameStatDiving)
-      .innerJoin(game, eq(gameStatDiving.gameId, game.id))
-      .innerJoin(team, eq(game.teamId, team.id))
-      .innerJoin(season, eq(team.seasonId, season.id))
-      .innerJoin(athlete, eq(gameStatDiving.athleteId, athlete.id))
-      .where(and(inArray(gameStatDiving.eventName, names), ...extra)),
-  ]);
-  const shape = (r: (typeof track)[number] | (typeof swim)[number] | (typeof dive)[number], type: MarkType): EventRow => ({
+      .where(and(inArray(gameStatTrackField.eventName, names), eq(athlete.isHidden, false), ...extra));
+  const shape = (r: (typeof track)[number], type: MarkType): EventRow => ({
     athleteId: r.athleteId,
     name: `${r.first} ${r.last}`,
     value: Number(r.value),
@@ -808,8 +853,6 @@ async function loadEventRows(names: string[], window: { from: string; to: string
   });
   return [
     ...track.map((r) => shape(r, r.rtype === "time" ? "time" : "distance")),
-    ...swim.map((r) => shape(r, "time")),
-    ...dive.map((r) => shape(r, "score")),
   ];
 }
 

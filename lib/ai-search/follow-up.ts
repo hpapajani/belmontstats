@@ -1,4 +1,4 @@
-import { and, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { athlete, game, team } from "@/schema";
 import { ROUTER_SHAPES, type ContextEntry, type Shape } from "./types";
@@ -39,7 +39,7 @@ export async function sanitizeContext(raw: unknown): Promise<ContextEntry[]> {
   const gameIds = [...new Set(shaped.flatMap((e) => (e.gameId ? [e.gameId] : [])))];
   const [teams, athletes, games] = await Promise.all([
     teamIds.length ? db.select({ id: team.id }).from(team).where(inArray(team.id, teamIds)) : Promise.resolve([]),
-    athleteIds.length ? db.select({ id: athlete.id }).from(athlete).where(inArray(athlete.id, athleteIds)) : Promise.resolve([]),
+    athleteIds.length ? db.select({ id: athlete.id }).from(athlete).where(and(inArray(athlete.id, athleteIds), eq(athlete.isHidden, false))) : Promise.resolve([]),
     gameIds.length ? db.select({ id: game.id }).from(game).where(and(inArray(game.id, gameIds), isNull(game.deletedAt))) : Promise.resolve([]),
   ]);
   const okTeams = new Set(teams.map((r) => r.id));

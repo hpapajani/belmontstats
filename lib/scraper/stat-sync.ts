@@ -1,8 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { athlete, contributionRecord, game, rosterEntry } from "@/schema";
-import { gameStatSwimming } from "@/schema/stats/swimming";
-import { gameStatDiving } from "@/schema/stats/diving";
 import { gameStatCrossCountry } from "@/schema/stats/cross-country";
 import { gameStatTrackField } from "@/schema/stats/track-field";
 import { generatePin, hashPin } from "@/lib/auth/hash";
@@ -119,7 +117,7 @@ export async function syncStatsForTeam(
 
   // 003-v3-roadmap/search-architecture FR-008, research.md #3: this is
   // the single funnel point all 3 cron-driven sync paths (schedule sync,
-  // weekly MileSplit/SwimCloud, the MaxPreps manual trigger) write
+  // weekly Athletic.net/SwimCloud, the MaxPreps manual trigger) write
   // through — one invalidation call site here covers all of them, same
   // as the entry API covers the other write path.
   if (summary.attached > 0) {
@@ -134,7 +132,7 @@ export async function syncStatsForTeam(
  * MaxPreps page at all (Phase 8 finding). Dedups on (team, date), the
  * same key `findGameByTeamAndDate` above already checked immediately
  * before this is called, so no separate race window. `homeAway` defaults
- * to "home": MileSplit/SwimCloud meet results carry no home/away signal
+ * to "home": Athletic.net/SwimCloud meet results carry no home/away signal
  * (a cross country/track meet or swim invitational isn't framed that
  * way), so there's nothing real to put here instead.
  */
@@ -175,7 +173,9 @@ async function gameHasHumanEdit(gameId: string): Promise<boolean> {
     .where(
       and(
         eq(contributionRecord.gameId, gameId),
-        eq(contributionRecord.action, "edit"),
+        // A first human entry ("submit", for example an admin entering stats) counts as a human
+        // edit just like a later correction ("edit"), so a sync never overwrites either.
+        inArray(contributionRecord.action, ["edit", "submit"]),
       ),
     )
     .limit(1);
@@ -183,7 +183,7 @@ async function gameHasHumanEdit(gameId: string): Promise<boolean> {
 }
 
 /** Best-effort, case-insensitive exact match on "First Last" against this team's roster (Edge Cases: unmatched is logged, not blocking). */
-/** Exported for reuse by lib/scraper/milesplit-backfill.ts / swimcloud-backfill.ts — same best-effort name matching, different Game-creation path. */
+/** Exported for reuse by the (deleted) MileSplit backfill — same best-effort name matching, different Game-creation path. */
 export async function matchRosterAthleteByName(
   teamId: string,
   athleteName: string,
@@ -225,7 +225,7 @@ export interface AttachInput {
   allowOverwrite: boolean;
 }
 
-/** Exported for reuse by lib/scraper/milesplit-backfill.ts / swimcloud-backfill.ts — same per-sport stat-table write, different caller (a backfill inserting into a game it just created, vs. this module's own attach-to-existing-game path). */
+/** Exported for reuse by the (deleted) MileSplit backfill — same per-sport stat-table write, different caller (a backfill inserting into a game it just created, vs. this module's own attach-to-existing-game path). */
 export async function attachAthleteResult(input: AttachInput): Promise<void> {
   const { sport, gameId, athleteId, athleteResult } = input;
 
@@ -247,19 +247,8 @@ export async function attachAthleteResult(input: AttachInput): Promise<void> {
     );
     return;
   }
-  // swimming sport (swim & dive team): resultType present → swimming
-  // shape; absent → diving shape (always a judged score) — the
-  // ExternalStatResult interface's own documented convention.
-  if (athleteResult.resultType !== undefined) {
-    await upsertSwimming(
-      gameId,
-      athleteId,
-      athleteResult,
-      input.allowOverwrite,
-    );
-  } else {
-    await upsertDiving(gameId, athleteId, athleteResult, input.allowOverwrite);
-  }
+  // Swim & dive was removed 2026-12-12 (legal audit T2.10), so every
+  // synced sport is one of the two above.
 }
 
 async function upsertCrossCountry(
@@ -318,58 +307,3 @@ async function upsertTrackField(
   }
 }
 
-async function upsertSwimming(
-  gameId: string,
-  athleteId: string,
-  result: ExternalStatResult["athleteResults"][number],
-  allowOverwrite: boolean,
-): Promise<void> {
-  const values = {
-    gameId,
-    athleteId,
-    eventName: result.eventName,
-    timeSeconds: result.resultValue,
-    place: result.place,
-  };
-  const query = db.insert(gameStatSwimming).values(values);
-  if (allowOverwrite) {
-    await query.onConflictDoUpdate({
-      target: [
-        gameStatSwimming.gameId,
-        gameStatSwimming.athleteId,
-        gameStatSwimming.eventName,
-      ],
-      set: { timeSeconds: values.timeSeconds, place: values.place },
-    });
-  } else {
-    await query.onConflictDoNothing();
-  }
-}
-
-async function upsertDiving(
-  gameId: string,
-  athleteId: string,
-  result: ExternalStatResult["athleteResults"][number],
-  allowOverwrite: boolean,
-): Promise<void> {
-  const values = {
-    gameId,
-    athleteId,
-    eventName: result.eventName,
-    judgedScore: result.resultValue,
-    place: result.place,
-  };
-  const query = db.insert(gameStatDiving).values(values);
-  if (allowOverwrite) {
-    await query.onConflictDoUpdate({
-      target: [
-        gameStatDiving.gameId,
-        gameStatDiving.athleteId,
-        gameStatDiving.eventName,
-      ],
-      set: { judgedScore: values.judgedScore, place: values.place },
-    });
-  } else {
-    await query.onConflictDoNothing();
-  }
-}

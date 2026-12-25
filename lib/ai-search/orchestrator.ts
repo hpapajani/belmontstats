@@ -1,4 +1,6 @@
 import { assertNotRateLimited, geminiSearchRule } from "@/lib/auth/rate-limit";
+import { answerWithGemini } from "./gemini-answer";
+import { getSearchMode } from "./search-mode";
 import { answerShape, declineAnswer, looksLikePersonName, playerNotFoundAnswer, type Deps } from "./answers";
 import { ANSWER_TTL_MS, getCachedJson, setCachedJson } from "./cache";
 import { classifyQuestion } from "./classifier";
@@ -29,7 +31,8 @@ export interface OrchestratorResult {
 }
 
 /**
- * The whole search pipeline (AI-SEARCH-PLAN.md section 3):
+ * The whole search pipeline. In the default "gemini" mode every question goes to
+ * Gemini (gemini-answer.ts). In "router" mode (AI-SEARCH-PLAN.md section 3):
  *   1. router (no API call)  1b. classifier (only unmatched questions)
  *   2. judgment shapes -> Gemini  3. fixed decline  4. number check (inside judgment)
  * `routerOnly` is the shareable-link path: it never calls Gemini.
@@ -50,6 +53,18 @@ export async function answerQuestion(
   const judgmentAvailable = availability.judgmentAvailable;
   const deps: Deps = { index, judgmentAvailable };
   const wrap = (answer: Answer): SearchApiResponse => ({ ...answer, chips: [], judgmentAvailable });
+
+  // Gemini-only mode (the default): every question goes to Gemini. The router code below is
+  // untouched and runs again when SEARCH_MODE=router. `routerOnly` is ignored here, so a shared
+  // link is answered by Gemini too (cached for an hour, and covered by the same limits).
+  if (getSearchMode() === "gemini") {
+    const geminiKey = `ans:g:${normalizeQuestion(question)}|${contextSignature(ctx)}`;
+    const hit = await getCachedJson<Answer>(geminiKey, ANSWER_TTL_MS);
+    if (hit) return { response: wrap(hit), fallthrough: null };
+    const answer = await answerWithGemini(question, ctx, ip, deps);
+    if (answer.kind === "ai") await setCachedJson(geminiKey, answer);
+    return { response: wrap(answer), fallthrough: null };
+  }
 
   const cacheKey = `ans:${normalizeQuestion(question)}|${contextSignature(ctx)}`;
   const cached = await getCachedJson<Answer>(cacheKey, ANSWER_TTL_MS);

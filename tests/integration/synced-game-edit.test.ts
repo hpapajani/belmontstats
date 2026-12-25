@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
-import { gameStatSwimming } from "@/schema";
+import { gameStatTrackField } from "@/schema"; // was swimming; converted to track 2026-12-12 (legal audit T2.10)
 import { submitBoxScore } from "@/lib/db/box-score";
 import { syncStatsForTeam } from "@/lib/scraper/stat-sync";
 import { EntryNotEligibleError } from "@/lib/errors";
@@ -20,7 +20,7 @@ describe("submitBoxScore — editing a stats_synced game", () => {
 
   it("succeeds, keeps status stats_synced, and doesn't wipe another athlete's synced row", async () => {
     const { gameId, teamId } = await seedGame({
-      sport: "swimming",
+      sport: "track",
       gender: "girls",
       gameStatus: "stats_synced",
     });
@@ -33,9 +33,9 @@ describe("submitBoxScore — editing a stats_synced game", () => {
       lastName: "Lee",
     });
     // Simulate the sync already having attached both athletes' results.
-    await db.insert(gameStatSwimming).values([
-      { gameId, athleteId: athlete1, eventName: "100m Freestyle", timeSeconds: 58.2 },
-      { gameId, athleteId: athlete2, eventName: "200m Freestyle", timeSeconds: 130.1 },
+    await db.insert(gameStatTrackField).values([
+      { gameId, athleteId: athlete1, eventName: "400m Dash", resultType: "time", resultValue: 58.2 },
+      { gameId, athleteId: athlete2, eventName: "800m Run", resultType: "time", resultValue: 130.1 },
     ]);
 
     const result = await submitBoxScore({
@@ -46,7 +46,7 @@ describe("submitBoxScore — editing a stats_synced game", () => {
           athleteId: athlete1,
           statFields: {
             events: [
-              { eventName: "100m Freestyle", timeSeconds: 57.9 },
+              { eventName: "400m Dash", resultType: "time", resultValue: 57.9 },
             ],
           },
         },
@@ -58,21 +58,21 @@ describe("submitBoxScore — editing a stats_synced game", () => {
 
     const rows = await db
       .select()
-      .from(gameStatSwimming)
-      .where(eq(gameStatSwimming.gameId, gameId));
+      .from(gameStatTrackField)
+      .where(eq(gameStatTrackField.gameId, gameId));
     // Athlete1's row corrected...
     const a1Row = rows.find((r) => r.athleteId === athlete1);
-    expect(a1Row?.timeSeconds).toBe(57.9);
+    expect(a1Row?.resultValue).toBe(57.9);
     // ...and athlete2's untouched row must still exist (not wiped by a
     // full delete-then-insert-all, which would have destroyed it).
     const a2Row = rows.find((r) => r.athleteId === athlete2);
-    expect(a2Row?.timeSeconds).toBe(130.1);
+    expect(a2Row?.resultValue).toBe(130.1);
   });
 
   it("a later re-sync of the same event does not overwrite the human's correction", async () => {
     const gameDate = "2026-09-20";
     const { gameId, teamId } = await seedGame({
-      sport: "swimming",
+      sport: "track",
       gender: "boys",
       gameStatus: "stats_synced",
       date: gameDate,
@@ -81,11 +81,12 @@ describe("submitBoxScore — editing a stats_synced game", () => {
       firstName: "Jane",
       lastName: "Doe",
     });
-    await db.insert(gameStatSwimming).values({
+    await db.insert(gameStatTrackField).values({
       gameId,
       athleteId,
-      eventName: "100m Freestyle",
-      timeSeconds: 58.2,
+      eventName: "400m Dash",
+      resultType: "time",
+      resultValue: 58.2,
     });
 
     await submitBoxScore({
@@ -95,21 +96,21 @@ describe("submitBoxScore — editing a stats_synced game", () => {
         {
           athleteId,
           statFields: {
-            events: [{ eventName: "100m Freestyle", timeSeconds: 57.9 }],
+            events: [{ eventName: "400m Dash", resultType: "time", resultValue: 57.9 }],
           },
         },
       ],
       ipAddress: "127.0.0.1",
     });
 
-    await syncStatsForTeam(teamId, "swimming", [
+    await syncStatsForTeam(teamId, "track", [
       {
         date: gameDate,
         opponent: "Test Opponent",
         athleteResults: [
           {
             athleteName: "Jane Doe",
-            eventName: "100m Freestyle",
+            eventName: "400m Dash",
             resultValue: 99.9,
             resultType: "time",
           },
@@ -119,9 +120,9 @@ describe("submitBoxScore — editing a stats_synced game", () => {
 
     const [row] = await db
       .select()
-      .from(gameStatSwimming)
-      .where(eq(gameStatSwimming.gameId, gameId));
-    expect(row?.timeSeconds).toBe(57.9);
+      .from(gameStatTrackField)
+      .where(eq(gameStatTrackField.gameId, gameId));
+    expect(row?.resultValue).toBe(57.9);
   });
 
   it("rejects a submission for a no_data_available auto-synced game", async () => {

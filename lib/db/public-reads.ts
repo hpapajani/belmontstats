@@ -209,7 +209,7 @@ export async function getTeamSchedule(
     })
     .from(rosterEntry)
     .innerJoin(athlete, eq(rosterEntry.athleteId, athlete.id))
-    .where(eq(rosterEntry.teamId, teamId));
+    .where(and(eq(rosterEntry.teamId, teamId), eq(athlete.isHidden, false))); // hidden athletes are not listed (T1.5)
 
   return {
     teamId,

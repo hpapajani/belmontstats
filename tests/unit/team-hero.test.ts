@@ -37,7 +37,7 @@ describe("resolveTeamHero", () => {
   it("prefers the nearest future season over the past", () => {
     const hero = resolveTeamHero("soccer", "boys", "s2025", candidates);
     expect(hero).toMatchObject({ desktop: "d26", source: "future", sourceSeasonLabel: "2026" });
-    expect(describeInheritedHero(hero)).toBe("Not set; set to 2026 background");
+    expect(describeInheritedHero(hero)).toBe("Not set. Showing the 2026 background");
   });
 
   it("falls back to the nearest past season when nothing later has one", () => {
@@ -53,11 +53,11 @@ describe("resolveTeamHero", () => {
   it("falls back to the static default when no season has an image", () => {
     const hero = resolveTeamHero("soccer", "boys", "s2025", [season(2025), season(2026)]);
     expect(hero).toMatchObject({
-      desktop: "/images/teams/soccer-boys-header.jpg",
+      desktop: "/images/teams/soccer-boys-header.webp",
       source: "default",
       sourceSeasonLabel: null,
     });
-    expect(describeInheritedHero(hero)).toBe("Not set; set to default background");
+    expect(describeInheritedHero(hero)).toBe("Not set. Showing the default background");
   });
 
   it("reuses the desktop image when the mobile crop is missing", () => {

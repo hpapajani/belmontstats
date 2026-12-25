@@ -39,10 +39,13 @@ export async function searchAthletesAndGames(
       .select({ id: athlete.id, firstName: athlete.firstName, lastName: athlete.lastName })
       .from(athlete)
       .where(
-        or(
-          ilike(athlete.firstName, pattern),
-          ilike(athlete.lastName, pattern),
-          ilike(sql`${athlete.firstName} || ' ' || ${athlete.lastName}`, pattern),
+        and(
+          eq(athlete.isHidden, false), // hidden athletes never show up in search (T1.5)
+          or(
+            ilike(athlete.firstName, pattern),
+            ilike(athlete.lastName, pattern),
+            ilike(sql`${athlete.firstName} || ' ' || ${athlete.lastName}`, pattern),
+          ),
         ),
       )
       .limit(MAX_RESULTS),

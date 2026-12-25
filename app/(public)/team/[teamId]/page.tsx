@@ -2,6 +2,9 @@ import { formatSportLabel as formatTeamTitle } from "@/lib/game/labels";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTeamHeaderImage } from "@/lib/ui/banner";
+import { TeamHeroImage } from "@/components/team-hero-image";
+import { EditPencilLink } from "@/components/edit-pencil-link";
+import { getResolvedTeamHeroByTeamId } from "@/lib/db/team-hero";
 import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db/client";
@@ -21,8 +24,12 @@ import {
 import { Avatar } from "@/components/avatar";
 import { SportIconBadge } from "@/components/sport-icon-badge";
 import { SeasonSelect } from "./season-select";
+import { dataCreditFor } from "@/lib/ui/data-credit";
 import { ScheduleSection } from "./schedule-section";
+import { CoverageNote } from "@/components/coverage-note";
 import { formatDisplayDate } from "@/lib/game/format-date";
+import { getTeamEventLeaders } from "@/lib/db/track-leaders";
+import { SeasonLeaders } from "./season-leaders";
 
 export const revalidate = 300;
 
@@ -126,9 +133,14 @@ export default async function TeamPage({
 
   const highlight = mostRecentOrNext(data.games);
   const previewGames = buildSchedulePreview(data.games);
+  const dataCredit = dataCreditFor(data.sport); // T1.11: "Schedule data: MaxPreps" etc.
   const allGamesDescending = [...data.games].sort(byDateDescending);
-  const headerBgImage = getTeamHeaderImage(data.sport, data.gender);
+  // The hero photo: this season's own, else the nearest other season's, else the built-in default (lib/ui/team-hero.ts).
+  const hero = await getResolvedTeamHeroByTeamId(effectiveTeamId).catch(() => null);
   const teamName = formatSportLabel(data.sport, data.gender);
+  // Track teams get a "Season leaders" card (best marks per event).
+  const isTrackTeam = data.sport === "track" || data.sport === "outdoor_track";
+  const leaders = isTrackTeam ? await getTeamEventLeaders(effectiveTeamId) : [];
 
   return (
     <main className="grid gap-3.5">
@@ -136,12 +148,12 @@ export default async function TeamPage({
       <header
         aria-label="Team review"
         className="photo-band flex min-h-[240px] flex-col sm:min-h-[280px]"
-        style={{
-          backgroundImage: `url('${headerBgImage}')`,
-          backgroundSize: "cover",
-          backgroundPosition: "center 22%",
-        }}
       >
+        <TeamHeroImage
+          desktop={hero?.desktop ?? getTeamHeaderImage(data.sport, data.gender)}
+          mobile={hero?.mobile ?? getTeamHeaderImage(data.sport, data.gender)}
+        />
+        <EditPencilLink href={`/admin/teams/${effectiveTeamId}/hero`} label="Edit this team's hero photo" />
         <div className="mt-auto flex flex-wrap items-end justify-between gap-3 px-4 pt-14 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <SportIconBadge
@@ -178,6 +190,11 @@ export default async function TeamPage({
           <a href="#schedule" className="band-tab">
             Schedule
           </a>
+          {leaders.length > 0 && (
+            <a href="#leaders" className="band-tab">
+              Leaders
+            </a>
+          )}
           <a href="#roster" className="band-tab">
             Roster
           </a>
@@ -245,6 +262,11 @@ export default async function TeamPage({
             allGames={allGamesDescending}
             sport={data.sport}
           />
+          {dataCredit && (
+            <p className="mt-3 text-xs text-muted">{dataCredit}</p>
+          )}
+          {/* Legal audit T1.18 (F27): stats here cover only recorded games. */}
+          <CoverageNote className="mt-1" />
         </section>
 
         <section
@@ -284,6 +306,7 @@ export default async function TeamPage({
           )}
         </section>
       </div>
+      {leaders.length > 0 && <SeasonLeaders leaders={leaders} />}
     </main>
   );
 }

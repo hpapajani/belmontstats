@@ -12,9 +12,11 @@ design_plans/
 
 # Environment variables
 .env
+.env.withcomments
 .env.test
 .env.local
 .env.*.local
+.env.example
 
 # Testing
 coverage/
@@ -38,3 +40,9 @@ next-env.d.ts
 
 # Teamwork agent metadata
 .agents/
+
+# Claude Code skills (gstack and any skills of yours) - kept out of version control.
+.claude/skills/
+.claude/skills/gstack/
+.vercel
+.env*

@@ -18,6 +18,13 @@ interface CreateGameBody {
   opponentScore?: number | null;
 }
 
+/** "meet" = a track meet or tournament: the event name is required, the opponent stays optional (dual meets). */
+function isMeetWithoutName(body: unknown): boolean {
+  if (typeof body !== "object" || body === null) return false;
+  const { kind, eventName } = body as Record<string, unknown>;
+  return kind === "meet" && !(typeof eventName === "string" && eventName.trim());
+}
+
 function parseBody(body: unknown): CreateGameBody | null {
   if (typeof body !== "object" || body === null) {
     return null;
@@ -79,7 +86,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json(body, { status });
   }
 
-  const parsed = parseBody(await request.json().catch(() => null));
+  const rawBody = await request.json().catch(() => null);
+  if (isMeetWithoutName(rawBody)) {
+    return NextResponse.json(
+      { error: "BadRequest", message: "A meet needs an event name" },
+      { status: 400 },
+    );
+  }
+  const parsed = parseBody(rawBody);
   if (!parsed) {
     return NextResponse.json(
       { error: "BadRequest", message: "Malformed request body" },

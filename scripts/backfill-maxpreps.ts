@@ -11,13 +11,15 @@
  *
  * Not part of the ongoing sync schedule (FR-015) — run manually, any
  * time, safe to re-run (dedups on (team, date, opponent), FR-026).
+ * Admin overhaul: INCREMENTAL. The first run (no sync_run log row) does the
+ * full history; later runs only look at events since the last successful run.
  *
  * Run with: node --env-file=.env --import tsx scripts/backfill-maxpreps.ts
  */
-import { runMaxPrepsBackfill } from "../lib/scraper/maxpreps-backfill";
+import { runIncrementalBackfill } from "../lib/scraper/maxpreps-backfill";
 
 async function main() {
-  const { summaries, totals } = await runMaxPrepsBackfill();
+  const { summaries, totals } = await runIncrementalBackfill(undefined, 30 * 60 * 1000); // incremental: only events since the last logged run
 
   for (const s of summaries) {
     if (s.failed) {

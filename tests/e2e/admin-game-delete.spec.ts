@@ -3,6 +3,9 @@ import crypto from "node:crypto";
 import { resetDb } from "../helpers/db";
 import { seedGame } from "../helpers/seed";
 
+/** Today's date as YYYY-MM-DD. The Games page lists today's games in its first group, so seeded games use it. */
+const TODAY = new Date().toISOString().slice(0, 10);
+
 function buildSessionCookieValue(): string {
   const issuedAt = Date.now().toString();
   const signature = crypto
@@ -32,31 +35,37 @@ test.describe("Admin games — delete", () => {
       sport: "soccer",
       gender: "boys",
       opponent: "Weston (MA)",
+      date: TODAY,
     });
 
     await page.goto("/admin/games");
-    await page.getByRole("button", { name: /^Edit /i }).click();
-    await page.getByRole("button", { name: "Delete game" }).click();
+    // Delete lives in the row's "More actions" menu and asks with the game's name.
+    const openDelete = async () => {
+      await page.getByRole("button", { name: /^More actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Delete game" }).click();
+    };
+    await openDelete();
 
-    const confirmDialog = page.locator('dialog[id^="delete-confirm-"]');
-    await expect(confirmDialog.getByText("Delete this game?")).toBeVisible();
+    const confirmDialog = page.getByRole("dialog", { name: /^Delete .*Weston/ });
+    await expect(confirmDialog).toBeVisible();
 
-    // Cancel does nothing — the game is still on the list.
+    // Cancel does nothing, the game is still on the list.
     await confirmDialog.getByRole("button", { name: "Cancel" }).click();
     await expect(confirmDialog).toBeHidden();
-    await expect(page.getByText(/vs Weston/)).toBeVisible();
+    await expect(page.getByText(/vs Weston/).first()).toBeVisible();
 
     // Confirming actually deletes.
-    await page.getByRole("button", { name: "Delete game" }).click();
-    await confirmDialog
-      .getByRole("button", { name: "Delete game", exact: true })
-      .click();
-    await expect(page.getByText(/vs Weston/)).toBeHidden();
+    await openDelete();
+    await confirmDialog.getByRole("button", { name: "Delete game", exact: true }).click();
+    // The row is gone: its Edit button no longer exists.
+    await expect(page.getByRole("button", { name: /^Edit / })).toHaveCount(0);
 
     // Gone from the public team page and box score too.
     await page.goto(`/team/${teamId}`);
     await expect(page.getByText(/vs\. Weston/)).toBeHidden();
-    const boxScoreResponse = await page.goto(`/box-score/${gameId}`);
-    expect(boxScoreResponse?.status()).toBe(404);
+    // The box score page streams (it has a loading screen), so the HTTP status is 200 even for a
+    // missing game. What matters is that the visitor sees "not found" instead of a box score.
+    await page.goto(`/box-score/${gameId}`);
+    await expect(page.getByText("This page could not be found")).toBeVisible();
   });
 });

@@ -128,19 +128,20 @@ test.describe("Backfill review — Add All", () => {
     });
 
     await page.goto("/admin/backfill-review");
-    await expect(page.getByText("Looks Fine")).toBeVisible();
-    await expect(page.getByText("Priya Sharma")).toBeVisible();
-    await expect(page.getByText("Jordan Lee")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Look fine" })).toBeVisible();
+    await expect(page.getByText("Priya Sharma", { exact: true })).toBeVisible();
+    await expect(page.getByText("Jordan Lee", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Add All" }).click();
     const confirmDialog = page.locator("dialog", {
-      hasText: "Add 2 athletes?",
+      hasText: "Add 2 athletes to",
     });
     await expect(confirmDialog).toBeVisible();
 
     await confirmDialog.getByRole("button", { name: "Add All" }).click();
 
-    await expect(page.getByText("Added")).toBeVisible();
+    // Rows that worked leave the list (a toast says what happened); the failed one stays with its reason.
+    await expect(page.getByText(/Added \d+( of \d+)? to /)).toBeVisible();
     await expect(page.getByText(/Failed:/)).toBeVisible();
 
     // Exactly one "Priya Sharma" Athlete row exists — reused, not duplicated.

@@ -3,20 +3,23 @@ const SILHOUETTE =
 
 /**
  * docs/v1/v1-design.md "Avatars/photos": missing-photo fallback is a flat gray
- * silhouette, never a broken image or empty box. The Athlete entity has no
- * photoUrl field yet, so this always renders the silhouette for now.
+ * silhouette, never a broken image or empty box. Pass `src` (athlete.avatarUrl)
+ * to show the uploaded photo; with no `src` it renders the silhouette.
  */
 export function Avatar({
   size = 40,
   className = "",
+  src,
 }: {
   size?: number;
   className?: string;
+  /** The athlete's uploaded photo URL. Missing or null falls back to the silhouette. */
+  src?: string | null;
 }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element -- inline data: URI SVG, not a next/image-optimizable asset
     <img
-      src={SILHOUETTE}
+      src={src || SILHOUETTE}
       alt=""
       width={size}
       height={size}

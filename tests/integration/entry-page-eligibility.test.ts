@@ -15,7 +15,7 @@ describe("getEntryPageData — FR-047 eligibility", () => {
 
   it("returns null for a past-date, never-synced auto-synced game", async () => {
     const { gameId } = await seedGame({
-      sport: "swimming",
+      sport: "cross_country",
       gender: "girls",
       gameStatus: "scheduled",
       date: "2020-01-01",

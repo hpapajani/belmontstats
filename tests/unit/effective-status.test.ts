@@ -21,7 +21,7 @@ describe("getEffectiveGameStatus", () => {
   });
 
   it("computes no_data_available for a past-date scheduled game on an auto-synced sport", () => {
-    expect(getEffectiveGameStatus("scheduled", PAST_DATE, "swimming")).toBe(
+    expect(getEffectiveGameStatus("scheduled", PAST_DATE, "cross_country")).toBe(
       "no_data_available",
     );
     expect(getEffectiveGameStatus("scheduled", PAST_DATE, "cross_country")).toBe(
@@ -47,7 +47,7 @@ describe("getEffectiveGameStatus", () => {
     expect(
       getEffectiveGameStatus("final_score_only", PAST_DATE, "soccer"),
     ).toBe("final_score_only");
-    expect(getEffectiveGameStatus("stats_synced", PAST_DATE, "swimming")).toBe(
+    expect(getEffectiveGameStatus("stats_synced", PAST_DATE, "cross_country")).toBe(
       "stats_synced",
     );
   });
@@ -79,11 +79,35 @@ describe("canEnterStats", () => {
   // human's initial from-scratch entry — only the post-sync correction
   // path (stats_synced) is ever enterable.
   it("only allows entry for stats_synced on the 4 auto-synced sports", () => {
-    for (const sport of ["swimming", "cross_country", "track", "outdoor_track"] as const) {
+    for (const sport of ["cross_country", "track", "outdoor_track"] as const) {
       expect(canEnterStats("scheduled", sport)).toBe(false);
       expect(canEnterStats("awaiting_stats", sport)).toBe(false);
       expect(canEnterStats("no_data_available", sport)).toBe(false);
       expect(canEnterStats("stats_synced", sport)).toBe(true);
     }
+  });
+});
+
+// "Today" must be the school's calendar day (Eastern), not the UTC day.
+import { addDaysIso, todayIso } from "@/lib/game/effective-status";
+
+describe("todayIso (school time zone)", () => {
+  it("is still Dec 13 at 8 PM Eastern, even though UTC already says Dec 14", () => {
+    expect(todayIso(new Date("2026-12-14T01:00:00Z"))).toBe("2026-12-13");
+  });
+
+  it("flips to the next day just after midnight Eastern, not before", () => {
+    expect(todayIso(new Date("2026-12-14T04:59:00Z"))).toBe("2026-12-13");
+    expect(todayIso(new Date("2026-12-14T05:00:00Z"))).toBe("2026-12-14");
+  });
+
+  it("handles daylight saving (EDT is UTC-4)", () => {
+    expect(todayIso(new Date("2026-07-04T03:59:00Z"))).toBe("2026-07-03");
+    expect(todayIso(new Date("2026-07-04T04:00:00Z"))).toBe("2026-07-04");
+  });
+
+  it("addDaysIso does calendar math across month and year ends", () => {
+    expect(addDaysIso("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDaysIso("2026-03-01", -1)).toBe("2026-02-28");
   });
 });

@@ -1,9 +1,7 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { safeRevalidatePath } from "@/lib/cache/revalidate";
 import { db } from "@/lib/db/client";
-import { contributionRecord, game, team } from "@/schema";
-import { gameStatSwimming } from "@/schema/stats/swimming";
-import { gameStatDiving } from "@/schema/stats/diving";
+import { contributionRecord, game, gameEvent, rosterEntry, team } from "@/schema";
 import { gameStatCrossCountry } from "@/schema/stats/cross-country";
 import { gameStatTrackField } from "@/schema/stats/track-field";
 import { statShapeBySport, type SportName } from "@/config/school.config";
@@ -15,8 +13,11 @@ import {
   EmptySubmissionError,
   EntryNotEligibleError,
   RecordNotFoundError,
+  StatValidationError,
   TransactionAbortedError,
 } from "@/lib/errors";
+import { isLiveSport } from "@/config/live-actions";
+import { deriveStatSubmissions } from "./derive-stats";
 import {
   buildStatRows,
   type StatSubmissionInput,
@@ -28,6 +29,8 @@ export interface SubmitBoxScoreInput {
   contributorName: string;
   stats: StatSubmissionInput[];
   ipAddress: string;
+  /** Admin override: skip the "is entry switched off for this game?" check. */
+  asAdmin?: boolean;
 }
 
 export interface SubmitBoxScoreResult {
@@ -52,7 +55,34 @@ export async function submitBoxScore(
     throw new EmptySubmissionError();
   }
 
-  const { sport, teamId } = await getGameContext(input.gameId);
+  const { sport, teamId } = await getGameContext(input.gameId, input.asAdmin);
+
+  // Security (audit F13): every athlete in the submission must be on THIS team's
+  // roster. Without this, anyone holding a game PIN could attach stats to any
+  // athlete in the database.
+  const submittedIds = [...new Set(input.stats.map((s) => s.athleteId))];
+  const uuidShape = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+  if (submittedIds.some((id) => typeof id !== "string" || !uuidShape.test(id))) {
+    throw new StatValidationError("athleteId", "Each player id must be a valid id");
+  }
+  const onRoster = await db
+    .select({ id: rosterEntry.athleteId })
+    .from(rosterEntry)
+    .where(
+      and(
+        eq(rosterEntry.teamId, teamId),
+        inArray(rosterEntry.athleteId, submittedIds),
+      ),
+    );
+  const rosterIds = new Set(onRoster.map((r) => r.id));
+  const stranger = submittedIds.find((id) => !rosterIds.has(id));
+  if (stranger !== undefined) {
+    throw new StatValidationError(
+      "athleteId",
+      "One of the players is not on this team's roster",
+    );
+  }
+
   // FR-031/FR-047 defense-in-depth: entry-page-data.ts already blocks
   // the read path (404), but the write path re-checks independently in
   // case a request bypasses the page (e.g. a replayed/direct API call).
@@ -79,8 +109,48 @@ export async function submitBoxScore(
   return result;
 }
 
+/**
+ * Live tracking Finish: publish the box score from the tap log.
+ *
+ * Inside ONE transaction it (1) locks the game row so no new tap can slip in half way,
+ * (2) reads every tap that was not undone, (3) works out the totals, and (4) writes them with
+ * the same code the old forms use. Taps that arrive AFTER this commits get a later time than
+ * game.finished_at, which is how the review screen spots "N new taps since Finish".
+ * Pressing Finish again (after reopening) republishes everything, including late taps.
+ */
+export async function finishLiveGame(input: {
+  gameId: string;
+  contributorName: string;
+  ipAddress: string;
+  asAdmin?: boolean;
+}): Promise<SubmitBoxScoreResult> {
+  const { sport, teamId } = await getGameContext(input.gameId, input.asAdmin);
+  if (!isLiveSport(sport)) {
+    throw new EntryNotEligibleError();
+  }
+  const shape = statShapeBySport[sport];
+  const result = await db.transaction(async (tx) => {
+    await tx.select({ id: game.id }).from(game).where(eq(game.id, input.gameId)).for("update");
+    const events = await tx
+      .select({ athleteId: gameEvent.athleteId, type: gameEvent.type, deletedAt: gameEvent.deletedAt })
+      .from(gameEvent)
+      .where(eq(gameEvent.gameId, input.gameId));
+    const stats = deriveStatSubmissions(shape, events);
+    if (stats.length === 0) {
+      throw new EmptySubmissionError();
+    }
+    const { table, rows } = buildStatRows(shape, input.gameId, stats);
+    return writeSubmission(tx, input, table, rows, true);
+  });
+  safeRevalidatePath(`/box-score/${input.gameId}`);
+  safeRevalidatePath(`/team/${teamId}`);
+  safeRevalidatePath("/");
+  return result;
+}
+
 async function getGameContext(
   gameId: string,
+  asAdmin = false,
 ): Promise<{ sport: SportName; teamId: string }> {
   const rows = await db
     .select({
@@ -99,7 +169,7 @@ async function getGameContext(
   }
   const sport = row.sport as SportName;
   const effectiveStatus = getEffectiveGameStatus(row.gameStatus, row.date, sport);
-  if (!canEnterStats(effectiveStatus, sport)) {
+  if (!asAdmin && !canEnterStats(effectiveStatus, sport)) {
     throw new EntryNotEligibleError();
   }
   return { sport, teamId: row.teamId };
@@ -110,67 +180,86 @@ async function runSubmissionTransaction(
   table: StatTable,
   rows: Record<string, unknown>[],
 ): Promise<SubmitBoxScoreResult> {
-  return db.transaction(async (tx) => {
-    const [currentGame] = await tx
-      .select({ gameStatus: game.gameStatus })
-      .from(game)
-      .where(eq(game.id, input.gameId))
-      .limit(1);
-    const isSyncedEdit = currentGame?.gameStatus === "stats_synced";
-    const isEdit =
-      isSyncedEdit ||
-      currentGame?.gameStatus === "stats_submitted" ||
-      currentGame?.gameStatus === "corrected";
-    // T069 (contracts/stat-sync.md "Sync vs. edit precedence"): a human
-    // edit of an already-synced game stays stats_synced, not corrected —
-    // that value is reserved for a human's own initial submission.
-    const newStatus = isSyncedEdit
-      ? "stats_synced"
-      : isEdit
-        ? "corrected"
-        : "stats_submitted";
+  return db.transaction((tx) => writeSubmission(tx, input, table, rows));
+}
 
-    if (isSyncedEdit) {
-      // Per-row upsert, not delete-then-insert-all: a synced game's
-      // correction touches one athlete's line at a time (FR-047), and a
-      // full replace would silently wipe every other athlete's already-
-      // synced result the human didn't happen to re-enter in this
-      // submission.
-      for (const row of rows) {
-        await upsertSyncedRow(tx, table, row);
-      }
-    } else {
-      await tx.delete(table).where(eq(table.gameId, input.gameId));
-      if (rows.length > 0) {
-        // `rows` is shaped correctly for whichever table `buildStatRows`
-        // chose (lib/db/stat-shapes.ts) — the cast just bridges the
-        // union-table type Drizzle can't narrow generically across `StatTable`.
-        await tx.insert(table).values(rows as never[]);
-      }
+/**
+ * The actual writes, given an already-open transaction: replace the stat rows, set the game
+ * status, add the audit row. Split out so live-tracking Finish can run it inside its own
+ * transaction (which first locks the game and reads the tap log). `markFinished` also stamps
+ * game.finished_at, so taps that arrive later can be counted as "new taps since Finish".
+ */
+async function writeSubmission(
+  tx: Tx,
+  input: Omit<SubmitBoxScoreInput, "stats">, // the writes do not need the stats list: the rows are already built
+  table: StatTable,
+  rows: Record<string, unknown>[],
+  markFinished = false,
+): Promise<SubmitBoxScoreResult> {
+  const [currentGame] = await tx
+    .select({ gameStatus: game.gameStatus })
+    .from(game)
+    .where(eq(game.id, input.gameId))
+    .limit(1);
+  const isSyncedEdit = currentGame?.gameStatus === "stats_synced";
+  const isEdit =
+    isSyncedEdit ||
+    currentGame?.gameStatus === "stats_submitted" ||
+    currentGame?.gameStatus === "corrected";
+  // T069 (contracts/stat-sync.md "Sync vs. edit precedence"): a human
+  // edit of an already-synced game stays stats_synced, not corrected —
+  // that value is reserved for a human's own initial submission.
+  const newStatus = isSyncedEdit
+    ? "stats_synced"
+    : isEdit
+      ? "corrected"
+      : "stats_submitted";
+
+  if (isSyncedEdit) {
+    // Per-row upsert, not delete-then-insert-all: a synced game's
+    // correction touches one athlete's line at a time (FR-047), and a
+    // full replace would silently wipe every other athlete's already-
+    // synced result the human didn't happen to re-enter in this
+    // submission.
+    for (const row of rows) {
+      await upsertSyncedRow(tx, table, row);
     }
+  } else {
+    await tx.delete(table).where(eq(table.gameId, input.gameId));
+    if (rows.length > 0) {
+      // `rows` is shaped correctly for whichever table `buildStatRows`
+      // chose (lib/db/stat-shapes.ts) — the cast just bridges the
+      // union-table type Drizzle can't narrow generically across `StatTable`.
+      await tx.insert(table).values(rows as never[]);
+    }
+  }
 
-    await tx
-      .update(game)
-      .set({ gameStatus: newStatus })
-      .where(eq(game.id, input.gameId));
+  await tx
+    .update(game)
+    .set(
+      markFinished
+        ? { gameStatus: newStatus, finishedAt: sql`clock_timestamp()` }
+        : { gameStatus: newStatus },
+    )
+    .where(eq(game.id, input.gameId));
 
-    const [contribution] = await tx
-      .insert(contributionRecord)
-      .values({
-        gameId: input.gameId,
-        contributorName: input.contributorName,
-        action: isEdit ? "edit" : "submit",
-        resource: input.gameId,
-        ipAddress: input.ipAddress,
-      })
-      .returning({ id: contributionRecord.id });
-
-    return {
+  const [contribution] = await tx
+    .insert(contributionRecord)
+    .values({
       gameId: input.gameId,
-      gameStatus: newStatus,
-      contributionId: contribution!.id,
-    };
-  });
+      contributorName: input.contributorName,
+      action: isEdit ? "edit" : "submit",
+      resource: input.gameId,
+      ipAddress: input.ipAddress,
+    })
+    .returning({ id: contributionRecord.id });
+
+  return {
+    gameId: input.gameId,
+    gameStatus: newStatus,
+    contributionId: contribution!.id,
+  };
+
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -178,40 +267,16 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /**
  * Upserts one row for a `stats_synced` game's correction (T069) — keyed
  * on each auto-synced shape's natural conflict target, the same targets
- * `lib/scraper/stat-sync.ts` upserts against. Only the 4 auto-synced
- * shapes can ever reach `stats_synced` (FR-031), so this only needs to
- * handle those four.
+ * `lib/scraper/stat-sync.ts` upserts against. Only the auto-synced
+ * shapes (cross country, track) can ever reach `stats_synced` (FR-031),
+ * so this only needs to handle those.
  */
 async function upsertSyncedRow(
   tx: Tx,
   table: StatTable,
   row: Record<string, unknown>,
 ): Promise<void> {
-  if (table === gameStatSwimming) {
-    await tx
-      .insert(gameStatSwimming)
-      .values(row as never)
-      .onConflictDoUpdate({
-        target: [
-          gameStatSwimming.gameId,
-          gameStatSwimming.athleteId,
-          gameStatSwimming.eventName,
-        ],
-        set: { timeSeconds: row.timeSeconds as number, place: row.place as number | null },
-      });
-  } else if (table === gameStatDiving) {
-    await tx
-      .insert(gameStatDiving)
-      .values(row as never)
-      .onConflictDoUpdate({
-        target: [
-          gameStatDiving.gameId,
-          gameStatDiving.athleteId,
-          gameStatDiving.eventName,
-        ],
-        set: { judgedScore: row.judgedScore as number, place: row.place as number | null },
-      });
-  } else if (table === gameStatCrossCountry) {
+  if (table === gameStatCrossCountry) {
     await tx
       .insert(gameStatCrossCountry)
       .values(row as never)

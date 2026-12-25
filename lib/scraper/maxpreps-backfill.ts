@@ -6,6 +6,9 @@ import { maxPrepsSource } from "./maxpreps-source";
 import { schoolConfig, resolveMaxPrepsUrl } from "@/config/school.config";
 import type { Gender, SportName } from "@/config/school.config";
 import type { ExternalScheduleSource } from "./types";
+import { addDaysIso } from "@/lib/game/effective-status";
+import { getLastSuccessStart, withRunLog } from "./sync-log";
+import { schoolDateOf } from "@/lib/admin/format";
 
 /**
  * T078 (US5, FR-012/FR-014/FR-015/FR-016/FR-026/FR-048): one-time/on-
@@ -15,7 +18,7 @@ import type { ExternalScheduleSource } from "./types";
  * entry point that calls `runMaxPrepsBackfill()`.
  */
 
-/** FR-012's exact scope — swimming/cross_country/track/outdoor_track excluded (US6/US9 own those via MileSplit/SwimCloud). */
+/** FR-012's exact scope — cross_country/track/outdoor_track excluded (US6 owns those via Athletic.net). Swim & dive was removed 2026-12-12 (legal audit T2.10). */
 export const MAXPREPS_BACKFILL_SPORTS = new Set<SportName>([
   "soccer",
   "ice_hockey",
@@ -90,6 +93,8 @@ export interface TeamBackfillSummary {
   inserted: number;
   skippedDuplicate: number;
   skippedNoScore: number;
+  /** Games dated before the incremental start date (already covered by an earlier run). */
+  skippedOlder: number;
   failed: boolean;
   failureReason?: string;
 }
@@ -100,6 +105,8 @@ export async function backfillTeam(
   sport: SportName,
   gender: Gender,
   scheduleUrl: string,
+  /** Incremental start: only games dated on or after this "YYYY-MM-DD" are considered. null = full history. */
+  since: string | null = null,
 ): Promise<TeamBackfillSummary> {
   const summary: TeamBackfillSummary = {
     sport,
@@ -107,6 +114,7 @@ export async function backfillTeam(
     inserted: 0,
     skippedDuplicate: 0,
     skippedNoScore: 0,
+    skippedOlder: 0,
     failed: false,
   };
 
@@ -135,6 +143,10 @@ export async function backfillTeam(
   }
 
   for (const externalGame of games) {
+    if (since !== null && externalGame.date < since) {
+      summary.skippedOlder++;
+      continue;
+    }
     if (
       externalGame.teamScore === undefined ||
       externalGame.opponentScore === undefined
@@ -181,12 +193,23 @@ export interface MaxPrepsBackfillResult {
     skippedNoScore: number;
     failedTeams: number;
   };
+  /** True when the time budget ran out before every team was done. Run again to finish (finished teams are skipped by the duplicate check). */
+  stoppedEarly: boolean;
+}
+
+export interface BackfillOptions {
+  /** See backfillTeam's `since`. */
+  since?: string | null;
+  /** Stop starting new teams after this moment (ms since 1970). Keeps one request under the host's time limit. */
+  deadlineMs?: number;
 }
 
 export async function runMaxPrepsBackfill(
   source: ExternalScheduleSource = maxPrepsSource,
+  options: BackfillOptions = {},
 ): Promise<MaxPrepsBackfillResult> {
   const summaries: TeamBackfillSummary[] = [];
+  let stoppedEarly = false;
 
   for (const offering of schoolConfig.sports) {
     if (!MAXPREPS_BACKFILL_SPORTS.has(offering.sport)) {
@@ -197,12 +220,18 @@ export async function runMaxPrepsBackfill(
       if (!baseUrl) {
         continue; // no MaxPreps page for this sport/gender (Phase 8 finding)
       }
+      // Chunking: if the time budget is gone, stop cleanly instead of being killed mid-team.
+      if (options.deadlineMs !== undefined && Date.now() > options.deadlineMs) {
+        stoppedEarly = true;
+        continue;
+      }
       const scheduleUrl = toSeasonScheduleUrl(baseUrl);
       const summary = await backfillTeam(
         source,
         offering.sport,
         gender,
         scheduleUrl,
+        options.since ?? null,
       );
       summaries.push(summary);
       await sleep(REQUEST_DELAY_MS);
@@ -219,5 +248,27 @@ export async function runMaxPrepsBackfill(
     { inserted: 0, skippedDuplicate: 0, skippedNoScore: 0, failedTeams: 0 },
   );
 
-  return { summaries, totals };
+  return { summaries, totals, stoppedEarly };
+}
+
+/** How far back an incremental run re-checks, to catch games whose score was posted late. Safe because duplicates are skipped. */
+export const INCREMENTAL_OVERLAP_DAYS = 7;
+
+/** The Sync page's "Run now" for the backfill: incremental, logged, time-boxed. */
+export async function runIncrementalBackfill(
+  source: ExternalScheduleSource = maxPrepsSource,
+  budgetMs = 240_000,
+): Promise<MaxPrepsBackfillResult> {
+  return withRunLog("maxpreps_backfill", async () => {
+    const lastSuccess = await getLastSuccessStart("maxpreps_backfill");
+    // First run (no log row) = full history. Otherwise start a little before the last run.
+    const since = lastSuccess ? addDaysIso(schoolDateOf(lastSuccess), -INCREMENTAL_OVERLAP_DAYS) : null;
+    const result = await runMaxPrepsBackfill(source, { since, deadlineMs: Date.now() + budgetMs });
+    const t = result.totals;
+    const summary =
+      `${t.inserted} new ${t.inserted === 1 ? "event" : "events"}` +
+      (t.failedTeams > 0 ? `, ${t.failedTeams} teams failed` : "") +
+      (result.stoppedEarly ? ". Stopped early: run again to finish" : "");
+    return { value: result, summary, status: result.stoppedEarly ? ("partial" as const) : ("success" as const) };
+  });
 }

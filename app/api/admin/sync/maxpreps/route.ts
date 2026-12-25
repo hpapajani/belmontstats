@@ -3,8 +3,13 @@ import {
   ADMIN_SESSION_COOKIE_NAME,
   isValidSessionValue,
 } from "@/lib/auth/admin-session";
-import { syncAllSchedules } from "@/lib/scraper/sync";
+import { syncAllSchedulesLogged } from "@/lib/scraper/sync";
 import { InvalidAdminSecretError, toErrorResponse } from "@/lib/errors";
+
+// Vercel's run-time limit for this function, in seconds. A full scan of every
+// team is slow (the scraper pauses between requests), so without this it could
+// be cut off at the default limit. Same value the cron route uses.
+export const maxDuration = 300;
 
 /**
  * On-demand schedule scan trigger endpoint.
@@ -19,7 +24,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const { gamesProcessed, teamsProcessed } = await syncAllSchedules();
+    const { gamesProcessed, teamsProcessed } = await syncAllSchedulesLogged();
     return NextResponse.json({
       resultsUpdated: gamesProcessed,
       teamsProcessed,

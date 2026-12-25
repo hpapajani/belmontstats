@@ -1,5 +1,6 @@
 import { formatDisplayDate } from "@/lib/game/format-date";
 import { formatDuration } from "@/lib/game/labels";
+import { formatEventName, formatFeetInches } from "@/lib/game/marks";
 import type { PerformanceWidget, Seg } from "./types";
 import { b, link, t, type Built } from "./templates";
 
@@ -25,9 +26,10 @@ export interface EventGroup {
   rows: EventResult[];
 }
 
-/** Sprint times read as 7.04, longer times as 5:24.28, distances and scores to two places. */
+/** Sprint times read as 7.04, longer times as 5:24.28, distances as 21'6.75", scores to two places. */
 export function formatMark(value: number, type: MarkType): string {
   if (type === "time") return value < 60 ? value.toFixed(2) : formatDuration(value);
+  if (type === "distance") return formatFeetInches(value);
   return value.toFixed(2);
 }
 
@@ -61,7 +63,8 @@ export function buildEvent(opts: {
   /** Athletes with a recorded result across the groups. */
   athletes: number;
 }): Built<PerformanceWidget> {
-  const { eventName, type, seasonLabel, groups } = opts;
+  const { type, seasonLabel, groups } = opts;
+  const eventName = formatEventName(opts.eventName); // "100 Meter Dash" shows as "100m"
   const markLabel = type === "time" ? "Time" : type === "score" ? "Score" : "Mark";
   const widget: PerformanceWidget = {
     kind: "performance",
@@ -93,7 +96,7 @@ export function buildEvent(opts: {
 
 /** No result for the event in the asked season: say so, and say where results do exist. */
 export function noEventResults(opts: { eventName: string; asked: string; otherSeasons: string[] }): Seg[] {
-  const base = `No ${opts.eventName} results are recorded for ${opts.asked}.`;
+  const base = `No ${formatEventName(opts.eventName)} results are recorded for ${opts.asked}.`;
   if (opts.otherSeasons.length === 0) return [t(`${base} It has no recorded results in any season yet.`)];
   return [t(`${base} Results for it are recorded for ${opts.otherSeasons.join(" and ")}.`)];
 }
