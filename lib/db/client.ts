@@ -12,6 +12,15 @@ if (!process.env.DATABASE_URL) {
  * DATABASE_URL goes through Supabase's transaction pooler (port 6543), so:
  * - `idle_timeout` / `max_lifetime`: give idle connections back instead of
  *   holding them forever.
+ * - `prepare: false`: Supabase's transaction pooler (port 6543) hands each query to
+ *   whichever database connection is free, so a "prepared statement" (a query the
+ *   database parsed and remembered once, then reuses by name) may be missing on the
+ *   next connection and fail. Supabase's docs say: "The shared pooler doesn't support
+ *   prepared statements in transaction mode ... turn them off in your connection
+ *   library", and list postgres.js with `prepare: false`
+ *   (https://supabase.com/docs/guides/database/connecting-to-postgres and
+ *   https://supabase.com/docs/guides/database/drizzle). Costs a little speed, harmless
+ *   on direct/session connections (like the test database on port 5432).
  * - `connect_timeout`: fail in seconds, not minutes, when the pooler is full.
  */
 function createClient() {
@@ -20,6 +29,7 @@ function createClient() {
     idle_timeout: 20,
     max_lifetime: 60 * 30,
     connect_timeout: 15,
+    prepare: false,
   });
 }
 
