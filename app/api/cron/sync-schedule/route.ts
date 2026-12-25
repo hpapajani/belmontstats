@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/lib/db/client";
 import { constantTimeEqual } from "@/lib/auth/hash";
 import { syncAllSchedulesLogged } from "@/lib/scraper/sync";
+import { runRetentionCleanup } from "@/lib/db/retention";
 
 // Vercel's run-time limit for this function, in seconds. Without it a long sync
 // is killed at the default limit and the sync lock would stay held.
@@ -23,6 +24,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   // Keep-alive ping. Runs first so it still happens even if the sync fails.
   await db.execute(sql`select 1`);
+
+  // Daily privacy/size cleanup (old rate-limit rows, old crew IPs). It sits in its
+  // own try/catch, like a Python try/except, so a cleanup failure is only logged
+  // and never stops the sync below.
+  try {
+    const cleaned = await runRetentionCleanup();
+    console.log("Retention cleanup:", cleaned);
+  } catch (error) {
+    console.error("Retention cleanup failed (sync continues):", error);
+  }
 
   await syncAllSchedulesLogged();
   return NextResponse.json({ ok: true });
